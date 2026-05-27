@@ -1,0 +1,149 @@
+version: '3.8'
+
+# Stack: mariana-n8n
+# Roda em paralelo a stack `n8n` (Igor), no MESMO Portainer/Swarm.
+# Reusa apenas a rede do Traefik e o certresolver Let's Encrypt.
+# Postgres e Redis sao DEDICADOS desta stack (isolamento total).
+#
+# Antes de fazer Deploy no Portainer, CONFIRMAR/AJUSTAR:
+#   1. Subdomain: n8n-mariana.almaconvert.com.br ja apontado no DNS pro IP da VPS?
+#   2. Nome da rede Traefik: padrao SetupOrion eh `network_public`. Conferir em Networks no Portainer.
+#   3. Certresolver: padrao SetupOrion eh `letsencryptresolver`. Conferir em Stacks > traefik > Editor.
+#
+# As credenciais abaixo (DB password e encryption key) foram geradas via openssl rand.
+# COPIA AGORA em .claude/CREDENCIAIS.md (gitignored) antes de qualquer coisa.
+
+services:
+
+  # ============ n8n (app) ============
+  mariana-n8n:
+    image: n8nio/n8n:latest
+    networks:
+      - network_public
+    environment:
+      # --- DB interno (workflows, executions, credentials) ---
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=mariana-n8n-postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=n8n
+      - DB_POSTGRESDB_USER=n8n
+      - DB_POSTGRESDB_PASSWORD=26dd90dc942600dd171c998ee72e0e2fc4323b278a9a438a
+
+      # --- Encryption key (NUNCA mudar depois de credenciais salvas) ---
+      - N8N_ENCRYPTION_KEY=245f7284db0c0a4bc0a192b7a1747f245e7e849fc67c386bead5e84ca70e8313
+
+      # --- Gate de seguranca (licao Igor 1) ---
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
+
+      # --- URL publica ---
+      - N8N_HOST=n8n-mariana.almaconvert.com.br
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=https://n8n-mariana.almaconvert.com.br/
+      - N8N_EDITOR_BASE_URL=https://n8n-mariana.almaconvert.com.br/
+
+      # --- Fila (modo regular por enquanto; trocar pra queue + worker em prod alta-carga) ---
+      - EXECUTIONS_MODE=regular
+
+      # --- Timezone ---
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+      - TZ=America/Sao_Paulo
+
+      # --- Runners (n8n v1.84+ executa Code nodes em processo isolado) ---
+      - N8N_RUNNERS_ENABLED=true
+
+      # --- Quality of life ---
+      - N8N_LOG_LEVEL=info
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_VERSION_NOTIFICATIONS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - N8N_HIRING_BANNER_ENABLED=false
+      - N8N_TEMPLATES_ENABLED=true
+      - N8N_USER_MANAGEMENT_DISABLED=false
+
+      # --- Bibliotecas externas em Code nodes (libere conforme precisar) ---
+      - NODE_FUNCTION_ALLOW_EXTERNAL=*
+      - NODE_FUNCTION_ALLOW_BUILTIN=*
+
+    volumes:
+      - mariana_n8n_data:/home/node/.n8n
+
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          memory: 1500M
+        reservations:
+          memory: 256M
+      labels:
+        - "traefik.enable=true"
+        - "traefik.docker.network=network_public"
+        - "traefik.http.routers.mariana-n8n.rule=Host(`n8n-mariana.almaconvert.com.br`)"
+        - "traefik.http.routers.mariana-n8n.entrypoints=websecure"
+        - "traefik.http.routers.mariana-n8n.tls=true"
+        - "traefik.http.routers.mariana-n8n.tls.certresolver=letsencryptresolver"
+        - "traefik.http.routers.mariana-n8n.service=mariana-n8n-svc"
+        - "traefik.http.services.mariana-n8n-svc.loadbalancer.server.port=5678"
+        - "traefik.http.services.mariana-n8n-svc.loadbalancer.passhostheader=true"
+
+  # ============ Postgres dedicado da Mariana ============
+  mariana-n8n-postgres:
+    image: postgres:16-alpine
+    networks:
+      - network_public
+    environment:
+      - POSTGRES_USER=n8n
+      - POSTGRES_PASSWORD=26dd90dc942600dd171c998ee72e0e2fc4323b278a9a438a
+      - POSTGRES_DB=n8n
+      - PGDATA=/var/lib/postgresql/data/pgdata
+      - TZ=America/Sao_Paulo
+    volumes:
+      - mariana_n8n_postgres_data:/var/lib/postgresql/data
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 128M
+
+  # ============ Redis dedicado da Mariana ============
+  mariana-n8n-redis:
+    image: redis:7-alpine
+    networks:
+      - network_public
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - mariana_n8n_redis_data:/data
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M
+
+networks:
+  network_public:
+    external: true
+    name: network_public
+
+volumes:
+  mariana_n8n_data:
+    name: mariana_n8n_data
+  mariana_n8n_postgres_data:
+    name: mariana_n8n_postgres_data
+  mariana_n8n_redis_data:
+    name: mariana_n8n_redis_data
