@@ -1,0 +1,14 @@
+{
+  "name": "confirmacao_agendamento",
+  "category": "UTILITY",
+  "language": "pt_BR",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "{{1}}, conversa marcada com o Marco.\n\nData: {{2}}\nHorário: {{3}}\nLink da call: {{4}}\n\nQualquer imprevisto antes da hora é só me chamar aqui.",
+      "example": {
+        "body_text": [["Marcos", "qui, 28/05", "10h00", "https://meet.google.com/abc-defg-hij"]]
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "followup_d3",
+  "category": "MARKETING",
+  "language": "pt_BR",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Oi {{1}}, voltei aqui rapidinho.\n\nSei que o dia a dia corre, mas queria entender se o que conversamos ainda faz sentido pro seu momento. Se for melhor remarcar pra próxima semana, sem problema, é só me avisar.",
+      "example": {
+        "body_text": [["Marcos"]]
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "boas_vindas_inbound",
+  "category": "MARKETING",
+  "language": "pt_BR",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Oi {{1}}, aqui é a Mariana da Agência Alma.\n\nRecebi sua mensagem pelo nosso site e queria entender melhor o que você precisa pra te ajudar do jeito certo. Te respondo aqui mesmo no WhatsApp ou prefere de outro jeito?",
+      "example": {
+        "body_text": [["Marcos"]]
+      }
+    }
+  ]
+}

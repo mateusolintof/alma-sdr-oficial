@@ -1,0 +1,41 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.local
+.claude/CREDENCIAIS.md
+.claude/settings.local.json
+
+# Logs / reports generated locally
+logs/
+*.log
+.remember/
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
+
+# Node/Python artifacts
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Backups with possible sensitive data
+n8n/backups/
+n8n/exports/
+
+# RAG corpus pode conter PII de cases — gitignore por padrão; remover linha se for safe
+rag/corpus/
+
+# Listas de leads (CSVs Kommo, exports etc.)
+lista-leads/
+
+# Raw API discovery dumps (may contain masked tokens / IDs)
+scripts/reports/raw/
+
+# Outputs intermediários
+scripts/reports/*.json
+scripts/reports/*.html

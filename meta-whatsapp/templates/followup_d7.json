@@ -1,0 +1,14 @@
+{
+  "name": "followup_d7",
+  "category": "MARKETING",
+  "language": "pt_BR",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Oi {{1}}, é a Mariana de novo.\n\nÚltima vez que volto a te procurar pelo assunto antes de dar um espaço. Se quiser que a gente retome lá pra frente é só me dizer. Caso prefira não receber mais nenhum contato, também é só me avisar que eu encerro por aqui.",
+      "example": {
+        "body_text": [["Marcos"]]
+      }
+    }
+  ]
+}

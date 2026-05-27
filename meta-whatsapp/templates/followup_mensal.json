@@ -1,0 +1,14 @@
+{
+  "name": "followup_mensal",
+  "category": "MARKETING",
+  "language": "pt_BR",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Oi {{1}}, faz um tempo que a gente não fala.\n\nPassei aqui só pra deixar o canal aberto. Se mudou alguma coisa no seu cenário e quiser retomar a conversa com o Marco, é só responder. Sem compromisso.",
+      "example": {
+        "body_text": [["Marcos"]]
+      }
+    }
+  ]
+}

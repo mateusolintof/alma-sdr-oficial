@@ -1,0 +1,14 @@
+{
+  "name": "followup_d1",
+  "category": "MARKETING",
+  "language": "pt_BR",
+  "components": [
+    {
+      "type": "BODY",
+      "text": "Oi {{1}}, é a Mariana aqui da Alma.\n\nOntem a gente conversou um pouco e ficou pendente marcar a conversa com o Marco. Te respondo aqui pra você me dizer se faz sentido seguirmos ou se prefere remarcar pra outro momento.",
+      "example": {
+        "body_text": [["Marcos"]]
+      }
+    }
+  ]
+}
