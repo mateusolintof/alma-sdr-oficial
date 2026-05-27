@@ -1,0 +1,34 @@
+{
+  "_description": "Webhook Chatwoot message_created — msg outgoing que veio da própria Mariana (via Chatwoot API do n8n). Check IA Match deve BATER (assistant gravada em messages nos últimos 120s).",
+  "_expected": "owner_flow inalterado. Nada acontece além de espelhar mensagem. Sem flipa de owner_flow nem novo label.",
+  "event": "message_created",
+  "id": 12349,
+  "content": "Maria, qual é o seu segmento de atuação? Conta um pouco do que você faz.",
+  "created_at": "2026-05-27 19:30:30 UTC",
+  "message_type": "outgoing",
+  "content_type": "text",
+  "private": false,
+  "source_id": null,
+  "sender": {
+    "id": 1,
+    "type": "user",
+    "name": "Marco",
+    "email": "marco@almaagencia.com.br"
+  },
+  "conversation": {
+    "id": 5001,
+    "inbox_id": 1,
+    "status": "open",
+    "timestamp": 1748376630,
+    "labels": ["mariana_ativa"]
+  },
+  "inbox": {
+    "id": 1,
+    "name": "WhatsApp Cloud Mariana"
+  },
+  "account": {
+    "id": 1,
+    "name": "Agência Alma"
+  },
+  "_setup_note": "Antes de mandar esse fixture, INSERT na tabela messages: role='assistant', conversation_id=<id da conv 5001>, created_at=now() - 5 seconds. Isso simula que Mariana acabou de responder via Chatwoot API."
+}

@@ -1,0 +1,93 @@
+-- Migration 010 — CAMADA 1 DEFESA EM PROFUNDIDADE
+-- Idempotente.
+--
+-- Lição Igor (incident 2026-05-18): se inbox Chatwoot tem histórico prévio
+-- (clientes antigos da Agência Alma já conversaram via WhatsApp/Instagram),
+-- esses contatos PRECISAM ter row em conversations com:
+--   - owner_flow = 'human_daytime'
+--   - ai_enabled = false
+--   - human_locked = true
+--   - journey_started_at = conv.created_at
+--
+-- Caso contrário, Mariana pode responder erroneamente esses leads existentes
+-- (foi exatamente o erro que aconteceu com Alice / Igor).
+--
+-- ATENÇÃO: este arquivo é um TEMPLATE. Se a inbox Alma é nova (sem histórico),
+-- esta migration é NO-OP — apenas executa SELECT 1 e termina.
+--
+-- Se houver histórico prévio:
+--   1. Antes de aplicar esta migration, exportar via API Chatwoot:
+--      GET /api/v1/accounts/{id}/conversations?status=open,resolved&page=1..N
+--      → salvar em /tmp/chatwoot_dump.json (ou staging schema)
+--   2. Carregar dados em staging (criar tabela temp ou usar COPY)
+--   3. Descomentar bloco abaixo e adaptar os campos do staging real
+--
+-- Procedimento recomendado para staging via API:
+--
+--   #!/bin/bash
+--   for page in $(seq 1 100); do
+--     curl -s "$CHATWOOT_URL/api/v1/accounts/$ACCOUNT_ID/conversations?page=$page&status=open" \
+--       -H "api_access_token: $TOKEN" > /tmp/cw_page_$page.json
+--     count=$(jq '.data.payload | length' /tmp/cw_page_$page.json)
+--     [ "$count" -eq 0 ] && break
+--   done
+--   # Depois, parse JSON e INSERT em uma tabela staging.chatwoot_dump_v1
+--
+-- Por enquanto, esta migration é NO-OP pra inbox nova. Comentado pra
+-- ser ativado quando houver dump real.
+
+DO $$
+BEGIN
+  RAISE NOTICE 'Migration 010 (backfill Chatwoot): NO-OP pra inbox nova. Se houver histórico prévio, ver header do arquivo.';
+END $$;
+
+-- ============ BLOCO TEMPLATE — descomentar e adaptar quando houver staging ============
+-- Premissa: existe schema/tabela staging.chatwoot_dump com colunas:
+--   phone text, contact_name text, conversation_id text, inbox_id integer,
+--   channel text, created_at timestamptz
+--
+-- INSERT INTO public.contacts (phone, name, chatwoot_contact_id)
+-- SELECT
+--   phone,
+--   contact_name,
+--   conversation_id  -- ajustar se houver coluna contact_id separada
+-- FROM staging.chatwoot_dump
+-- ON CONFLICT (phone) DO UPDATE SET
+--   name = COALESCE(EXCLUDED.name, public.contacts.name);
+--
+-- INSERT INTO public.conversations (
+--   contact_id, chatwoot_conversation_id, chatwoot_inbox_id, channel,
+--   state, ai_enabled, human_locked, owner_flow, journey_started_at, created_at
+-- )
+-- SELECT
+--   c.id,
+--   d.conversation_id,
+--   d.inbox_id,
+--   d.channel,
+--   'existing',
+--   false,
+--   true,
+--   'human_daytime'::owner_flow,
+--   d.created_at,
+--   d.created_at
+-- FROM staging.chatwoot_dump d
+-- JOIN public.contacts c ON c.phone = d.phone
+-- ON CONFLICT (chatwoot_conversation_id) DO NOTHING;
+--
+-- INSERT INTO public.events (event_type, conversation_id, payload)
+-- SELECT
+--   'chatwoot_backfill',
+--   conv.id,
+--   jsonb_build_object(
+--     'reason', 'Mariana defense-in-depth Camada 1',
+--     'forced_owner_flow', 'human_daytime',
+--     'migrated_at', now()
+--   )
+-- FROM public.conversations conv
+-- WHERE conv.state = 'existing' AND conv.owner_flow = 'human_daytime';
+
+-- ============ VALIDAÇÃO PÓS-BACKFILL ============
+-- Após aplicar com staging real, validar:
+--   SELECT count(*) FROM conversations WHERE state = 'existing';
+--   SELECT owner_flow, count(*) FROM conversations GROUP BY owner_flow;
+--   -- Esperado: maioria 'human_daytime' (todas as convs existentes)

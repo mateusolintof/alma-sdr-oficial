@@ -1,0 +1,33 @@
+{
+  "_description": "Webhook Chatwoot message_created — msg outgoing enviada manualmente pelo Marco (UI Chatwoot). Check IA Match deve FALHAR (sem assistant nos últimos 120s).",
+  "_expected": "owner_flow flipa para 'human_daytime', label 'atendimento_humano' aplicada, INSERT event handoff_humano_detected. Mariana NÃO responde mais.",
+  "event": "message_created",
+  "id": 12348,
+  "content": "Oi Maria, é o Marco aqui da Alma. Vamos marcar nossa conversa pra essa semana?",
+  "created_at": "2026-05-27 19:50:00 UTC",
+  "message_type": "outgoing",
+  "content_type": "text",
+  "private": false,
+  "source_id": null,
+  "sender": {
+    "id": 1,
+    "type": "user",
+    "name": "Marco",
+    "email": "marco@almaagencia.com.br"
+  },
+  "conversation": {
+    "id": 5001,
+    "inbox_id": 1,
+    "status": "open",
+    "timestamp": 1748377800,
+    "labels": []
+  },
+  "inbox": {
+    "id": 1,
+    "name": "WhatsApp Cloud Mariana"
+  },
+  "account": {
+    "id": 1,
+    "name": "Agência Alma"
+  }
+}

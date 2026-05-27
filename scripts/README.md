@@ -2,17 +2,17 @@
 
 Utilitários operacionais. Scripts são one-shot ou recorrentes manuais — não rodam dentro de workflows n8n.
 
-## Scripts atuais (placeholders + 1 implementado)
+## Scripts atuais
 
 | Script | Status | Função |
 |---|---|---|
-| `submit-meta-templates.sh` | implementado | Submete os 7 templates HSM via Meta Graph API |
-| `discover.sh` | TODO (Fase 5) | Read-only ping em cada API (sanidade pós-credentials criadas) |
-| `seed-chatwoot.sh` | TODO (Fase 4) | Cria inboxes, teams, labels, custom_attrs via API Chatwoot |
-| `seed-supabase-settings.sh` | TODO (Fase 3) | Aplica seed das ~35 chaves operacionais via SQL |
-| `ingest-rag.sh` | TODO (Fase 7) | Le rag/corpus/*.md, splitter, embed via OpenAI, INSERT em rag_knowledge_base |
-| `validate-env.sh` | TODO | Valida .env tem todas vars necessárias |
-| `mask-secrets.sh` | TODO | Mascara tokens em outputs de logs/relatórios |
+| `submit-meta-templates.sh` | ✓ implementado | Submete os 7 templates HSM via Meta Graph API |
+| `validate-env.sh` | ✓ implementado | Valida .env tem todas vars necessárias (por fase) |
+| `discover.sh` | ✓ implementado | Read-only ping em cada API (sanidade pós-credentials) |
+| `seed-supabase-settings.sh` | ✓ implementado | Aplica migrations 001..012 via psql |
+| `seed-chatwoot.sh` | ✓ implementado | Cria teams (5), labels (12), custom_attrs (11) via API Chatwoot. Inboxes ainda manual via UI. |
+| `ingest-rag.sh` | ✓ implementado | Lê rag/corpus/*.md, splitter por h2, embed via OpenAI, INSERT em rag_knowledge_base. **Destrutivo** (TRUNCATE antes). |
+| `mask-secrets.sh` | TODO | Mascara tokens em outputs de logs/relatórios (não-bloqueante) |
 
 ## Convenção
 

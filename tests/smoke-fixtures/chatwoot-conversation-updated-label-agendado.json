@@ -1,0 +1,21 @@
+{
+  "_description": "Webhook Chatwoot conversation_updated — label 'agendado' aplicada manualmente. Disparo de side-effect.",
+  "_expected": "MARIANA_Inbound_Chatwoot detecta label change, owner_flow muda para 'agendado' (se ainda não estiver), INSERT event 'agendado_via_label'. Sem resposta ao lead.",
+  "event": "conversation_updated",
+  "id": 5001,
+  "additional_attributes": {},
+  "custom_attributes": {},
+  "labels": ["agendado"],
+  "status": "open",
+  "inbox_id": 1,
+  "contact_inbox": {
+    "contact_id": 999
+  },
+  "changes": {
+    "label_list": [["mariana_ativa"], ["agendado"]]
+  },
+  "account": {
+    "id": 1,
+    "name": "Agência Alma"
+  }
+}
