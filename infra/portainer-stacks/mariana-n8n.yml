@@ -7,8 +7,8 @@ version: '3.8'
 #
 # Antes de fazer Deploy no Portainer, CONFIRMAR/AJUSTAR:
 #   1. Subdomain: n8n-mariana.almaconvert.com.br ja apontado no DNS pro IP da VPS?
-#   2. Nome da rede Traefik: padrao SetupOrion eh `network_public`. Conferir em Networks no Portainer.
-#   3. Certresolver: padrao SetupOrion eh `letsencryptresolver`. Conferir em Stacks > traefik > Editor.
+#   2. Rede Traefik: `almanet` (CONFIRMADO via prints do Marco 2026-05-27 — Traefik na almanet 10.0.1.30)
+#   3. Certresolver: assumido `letsencryptresolver` (padrao SetupOrion). Conferir Stacks > n8n (Igor) > Editor.
 #
 # As credenciais abaixo (DB password e encryption key) foram geradas via openssl rand.
 # COPIA AGORA em .claude/CREDENCIAIS.md (gitignored) antes de qualquer coisa.
@@ -19,7 +19,7 @@ services:
   mariana-n8n:
     image: n8nio/n8n:latest
     networks:
-      - network_public
+      - almanet
     environment:
       # --- DB interno (workflows, executions, credentials) ---
       - DB_TYPE=postgresdb
@@ -36,11 +36,11 @@ services:
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=true
 
       # --- URL publica ---
-      - N8N_HOST=n8n-mariana.almaconvert.com.br
+      - N8N_HOST=alma.n8n.almaconvert.com.br
       - N8N_PORT=5678
       - N8N_PROTOCOL=https
-      - WEBHOOK_URL=https://n8n-mariana.almaconvert.com.br/
-      - N8N_EDITOR_BASE_URL=https://n8n-mariana.almaconvert.com.br/
+      - WEBHOOK_URL=https://alma.hook.almaconvert.com.br/
+      - N8N_EDITOR_BASE_URL=https://alma.n8n.almaconvert.com.br/
 
       # --- Fila (modo regular por enquanto; trocar pra queue + worker em prod alta-carga) ---
       - EXECUTIONS_MODE=regular
@@ -81,12 +81,20 @@ services:
           memory: 256M
       labels:
         - "traefik.enable=true"
-        - "traefik.docker.network=network_public"
-        - "traefik.http.routers.mariana-n8n.rule=Host(`n8n-mariana.almaconvert.com.br`)"
-        - "traefik.http.routers.mariana-n8n.entrypoints=websecure"
-        - "traefik.http.routers.mariana-n8n.tls=true"
-        - "traefik.http.routers.mariana-n8n.tls.certresolver=letsencryptresolver"
-        - "traefik.http.routers.mariana-n8n.service=mariana-n8n-svc"
+        - "traefik.docker.network=almanet"
+        # --- Router: editor (UI do n8n) ---
+        - "traefik.http.routers.mariana-n8n-editor.rule=Host(`alma.n8n.almaconvert.com.br`)"
+        - "traefik.http.routers.mariana-n8n-editor.entrypoints=websecure"
+        - "traefik.http.routers.mariana-n8n-editor.tls=true"
+        - "traefik.http.routers.mariana-n8n-editor.tls.certresolver=letsencryptresolver"
+        - "traefik.http.routers.mariana-n8n-editor.service=mariana-n8n-svc"
+        # --- Router: webhook (recebe POST de Chatwoot, Meta, form externo) ---
+        - "traefik.http.routers.mariana-n8n-hook.rule=Host(`alma.hook.almaconvert.com.br`)"
+        - "traefik.http.routers.mariana-n8n-hook.entrypoints=websecure"
+        - "traefik.http.routers.mariana-n8n-hook.tls=true"
+        - "traefik.http.routers.mariana-n8n-hook.tls.certresolver=letsencryptresolver"
+        - "traefik.http.routers.mariana-n8n-hook.service=mariana-n8n-svc"
+        # --- Service compartilhado pelos 2 routers ---
         - "traefik.http.services.mariana-n8n-svc.loadbalancer.server.port=5678"
         - "traefik.http.services.mariana-n8n-svc.loadbalancer.passhostheader=true"
 
@@ -94,7 +102,7 @@ services:
   mariana-n8n-postgres:
     image: postgres:16-alpine
     networks:
-      - network_public
+      - almanet
     environment:
       - POSTGRES_USER=n8n
       - POSTGRES_PASSWORD=26dd90dc942600dd171c998ee72e0e2fc4323b278a9a438a
@@ -119,7 +127,7 @@ services:
   mariana-n8n-redis:
     image: redis:7-alpine
     networks:
-      - network_public
+      - almanet
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "allkeys-lru"]
     volumes:
       - mariana_n8n_redis_data:/data
@@ -136,9 +144,9 @@ services:
           memory: 64M
 
 networks:
-  network_public:
+  almanet:
     external: true
-    name: network_public
+    name: almanet
 
 volumes:
   mariana_n8n_data:
