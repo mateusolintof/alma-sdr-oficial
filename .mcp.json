@@ -1,12 +1,10 @@
 {
   "mcpServers": {
     "n8n-mcp": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@n8n-mcp/server@latest"],
-      "env": {
-        "N8N_API_URL": "${N8N_API_URL}",
-        "N8N_API_KEY": "${N8N_API_KEY}"
+      "type": "http",
+      "url": "https://alma.n8n.almaconvert.com.br/mcp-server/http",
+      "headers": {
+        "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkMjFkMGQ5NC0xY2NhLTQxYzMtODZmZC05MzFkZmY4YTRmYzgiLCJpc3MiOiJuOG4iLCJhdWQiOiJtY3Atc2VydmVyLWFwaSIsImp0aSI6IjhmNGIxM2Q0LTA5MDctNDA0Zi05ZDY5LTUxODQ4NmRlOWU5YyIsImlhdCI6MTc4MDAwNDk0Mn0.bNyxeQ6G7NakAyDrjtzJFwp4b2aq1NoCX1VG3EVHRA8"
       }
     }
   }
