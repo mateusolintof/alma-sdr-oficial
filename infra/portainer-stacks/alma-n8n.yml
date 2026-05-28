@@ -1,6 +1,6 @@
 version: '3.8'
 
-# Stack: mariana-n8n
+# Stack: alma-n8n
 # Topologia: queue mode (editor + webhook + worker + redis + postgres dedicado)
 # Roda em paralelo a stack `n8n` (Igor), no mesmo Portainer/Swarm.
 # Reusa apenas a rede do Traefik (almanet) e o certresolver Let's Encrypt.
@@ -17,7 +17,7 @@ version: '3.8'
 x-n8n-env: &n8n-env
   # --- DB (dedicado, mesma stack) ---
   DB_TYPE: postgresdb
-  DB_POSTGRESDB_HOST: mariana-n8n-postgres
+  DB_POSTGRESDB_HOST: alma-n8n-postgres
   DB_POSTGRESDB_PORT: 5432
   DB_POSTGRESDB_DATABASE: n8n
   DB_POSTGRESDB_USER: n8n
@@ -31,7 +31,7 @@ x-n8n-env: &n8n-env
 
   # --- Queue mode (Bull/Redis) ---
   EXECUTIONS_MODE: queue
-  QUEUE_BULL_REDIS_HOST: mariana-n8n-redis
+  QUEUE_BULL_REDIS_HOST: alma-n8n-redis
   QUEUE_BULL_REDIS_PORT: 6379
   QUEUE_HEALTH_CHECK_ACTIVE: "true"
   OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS: "true"
@@ -64,14 +64,14 @@ x-n8n-env: &n8n-env
 services:
 
   # ============ Editor (UI + REST API) ============
-  mariana-n8n-editor:
+  alma-n8n-editor:
     image: n8nio/n8n:latest
     networks:
       - almanet
     environment:
       <<: *n8n-env
     volumes:
-      - mariana_n8n_data:/home/node/.n8n
+      - alma_n8n_data:/home/node/.n8n
     deploy:
       mode: replicated
       replicas: 1
@@ -86,16 +86,16 @@ services:
       labels:
         - "traefik.enable=true"
         - "traefik.docker.network=almanet"
-        - "traefik.http.routers.mariana-n8n-editor.rule=Host(`alma.n8n.almaconvert.com.br`)"
-        - "traefik.http.routers.mariana-n8n-editor.entrypoints=websecure"
-        - "traefik.http.routers.mariana-n8n-editor.tls.certresolver=letsencryptresolver"
-        - "traefik.http.routers.mariana-n8n-editor.service=mariana-n8n-editor"
-        - "traefik.http.routers.mariana-n8n-editor.priority=10"
-        - "traefik.http.services.mariana-n8n-editor.loadbalancer.server.port=5678"
-        - "traefik.http.services.mariana-n8n-editor.loadbalancer.passHostHeader=1"
+        - "traefik.http.routers.alma-n8n-editor.rule=Host(`alma.n8n.almaconvert.com.br`)"
+        - "traefik.http.routers.alma-n8n-editor.entrypoints=websecure"
+        - "traefik.http.routers.alma-n8n-editor.tls.certresolver=letsencryptresolver"
+        - "traefik.http.routers.alma-n8n-editor.service=alma-n8n-editor"
+        - "traefik.http.routers.alma-n8n-editor.priority=10"
+        - "traefik.http.services.alma-n8n-editor.loadbalancer.server.port=5678"
+        - "traefik.http.services.alma-n8n-editor.loadbalancer.passHostHeader=1"
 
   # ============ Webhook handler (recebe POST de servicos externos) ============
-  mariana-n8n-webhook:
+  alma-n8n-webhook:
     image: n8nio/n8n:latest
     command: ["n8n", "webhook"]
     networks:
@@ -103,7 +103,7 @@ services:
     environment:
       <<: *n8n-env
     volumes:
-      - mariana_n8n_data:/home/node/.n8n
+      - alma_n8n_data:/home/node/.n8n
     deploy:
       mode: replicated
       replicas: 1
@@ -118,16 +118,16 @@ services:
       labels:
         - "traefik.enable=true"
         - "traefik.docker.network=almanet"
-        - "traefik.http.routers.mariana-n8n-webhook.rule=Host(`alma.hook.almaconvert.com.br`)"
-        - "traefik.http.routers.mariana-n8n-webhook.entrypoints=websecure"
-        - "traefik.http.routers.mariana-n8n-webhook.tls.certresolver=letsencryptresolver"
-        - "traefik.http.routers.mariana-n8n-webhook.service=mariana-n8n-webhook"
-        - "traefik.http.routers.mariana-n8n-webhook.priority=10"
-        - "traefik.http.services.mariana-n8n-webhook.loadbalancer.server.port=5678"
-        - "traefik.http.services.mariana-n8n-webhook.loadbalancer.passHostHeader=1"
+        - "traefik.http.routers.alma-n8n-webhook.rule=Host(`alma.hook.almaconvert.com.br`)"
+        - "traefik.http.routers.alma-n8n-webhook.entrypoints=websecure"
+        - "traefik.http.routers.alma-n8n-webhook.tls.certresolver=letsencryptresolver"
+        - "traefik.http.routers.alma-n8n-webhook.service=alma-n8n-webhook"
+        - "traefik.http.routers.alma-n8n-webhook.priority=10"
+        - "traefik.http.services.alma-n8n-webhook.loadbalancer.server.port=5678"
+        - "traefik.http.services.alma-n8n-webhook.loadbalancer.passHostHeader=1"
 
   # ============ Worker (processa fila Bull em background) ============
-  mariana-n8n-worker:
+  alma-n8n-worker:
     image: n8nio/n8n:latest
     command: ["n8n", "worker", "--concurrency=10"]
     networks:
@@ -135,7 +135,7 @@ services:
     environment:
       <<: *n8n-env
     volumes:
-      - mariana_n8n_data:/home/node/.n8n
+      - alma_n8n_data:/home/node/.n8n
     deploy:
       mode: replicated
       replicas: 1
@@ -149,13 +149,13 @@ services:
           memory: 256M
 
   # ============ Redis (fila Bull) ============
-  mariana-n8n-redis:
+  alma-n8n-redis:
     image: redis:7-alpine
     networks:
       - almanet
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "allkeys-lru"]
     volumes:
-      - mariana_n8n_redis_data:/data
+      - alma_n8n_redis_data:/data
     deploy:
       mode: replicated
       replicas: 1
@@ -169,7 +169,7 @@ services:
           memory: 64M
 
   # ============ Postgres dedicado ============
-  mariana-n8n-postgres:
+  alma-n8n-postgres:
     image: postgres:16-alpine
     networks:
       - almanet
@@ -180,7 +180,7 @@ services:
       - PGDATA=/var/lib/postgresql/data/pgdata
       - TZ=America/Sao_Paulo
     volumes:
-      - mariana_n8n_postgres_data:/var/lib/postgresql/data
+      - alma_n8n_postgres_data:/var/lib/postgresql/data
     deploy:
       mode: replicated
       replicas: 1
@@ -199,9 +199,9 @@ networks:
     name: almanet
 
 volumes:
-  mariana_n8n_data:
-    name: mariana_n8n_data
-  mariana_n8n_postgres_data:
-    name: mariana_n8n_postgres_data
-  mariana_n8n_redis_data:
-    name: mariana_n8n_redis_data
+  alma_n8n_data:
+    name: alma_n8n_data
+  alma_n8n_postgres_data:
+    name: alma_n8n_postgres_data
+  alma_n8n_redis_data:
+    name: alma_n8n_redis_data
