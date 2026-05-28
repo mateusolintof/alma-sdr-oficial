@@ -53,7 +53,7 @@ const loadSettings = node({
         "SELECT key, value FROM public.settings WHERE key IN ('chatwoot_url', 'chatwoot_account_id');",
     },
     credentials: {
-      postgres: newCredential('mariana_supabase_postgres'),
+      postgres: newCredential('supabase'),
     },
     position: [540, 300],
   },
@@ -120,7 +120,7 @@ const getCurrentLabels = node({
       },
     },
     credentials: {
-      httpHeaderAuth: newCredential('mariana_chatwoot_api'),
+      httpHeaderAuth: newCredential('chatwoot'),
     },
     position: [1140, 300],
   },
@@ -177,7 +177,7 @@ const setLabels = node({
       },
     },
     credentials: {
-      httpHeaderAuth: newCredential('mariana_chatwoot_api'),
+      httpHeaderAuth: newCredential('chatwoot'),
     },
     position: [1740, 300],
   },
@@ -207,7 +207,7 @@ const patchAttributes = node({
       },
     },
     credentials: {
-      httpHeaderAuth: newCredential('mariana_chatwoot_api'),
+      httpHeaderAuth: newCredential('chatwoot'),
     },
     position: [2040, 300],
   },

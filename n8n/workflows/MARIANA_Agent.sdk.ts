@@ -67,7 +67,7 @@ SELECT
         ),
       },
     },
-    credentials: { postgres: newCredential('mariana_supabase_postgres') },
+    credentials: { postgres: newCredential('supabase') },
     position: [540, 400],
   },
   output: [
@@ -90,7 +90,7 @@ const loadAgentSettings = node({
       query:
         "SELECT key, value FROM public.settings WHERE key IN ('claude_model_id', 'claude_temperature', 'claude_max_iterations', 'max_mariana_turns', 'rag_top_k', 'rag_min_similarity');",
     },
-    credentials: { postgres: newCredential('mariana_supabase_postgres') },
+    credentials: { postgres: newCredential('supabase') },
     position: [840, 400],
   },
   output: [{ key: 'claude_model_id', value: 'claude-sonnet-4-6-20250514' }],
@@ -113,7 +113,7 @@ const anthropicModel = languageModel({
         temperature: 0.4,
       },
     },
-    credentials: { anthropicApi: newCredential('mariana_anthropic') },
+    credentials: { anthropicApi: newCredential('anthropic') },
     position: [1140, 600],
   },
 });
@@ -131,7 +131,7 @@ const chatMemory = memory({
       tableName: 'n8n_chat_histories',
       contextWindowLength: 25,
     },
-    credentials: { postgres: newCredential('mariana_supabase_postgres') },
+    credentials: { postgres: newCredential('supabase') },
     position: [1340, 600],
   },
 });
@@ -145,7 +145,7 @@ const ragEmbeddings = embeddings({
       model: 'text-embedding-3-small',
       options: { dimensions: 1536 },
     },
-    credentials: { openAiApi: newCredential('mariana_openai') },
+    credentials: { openAiApi: newCredential('openai') },
     position: [1140, 800],
   },
 });
@@ -173,7 +173,7 @@ const ragRetrieval = node({
         },
       },
     },
-    credentials: { postgres: newCredential('mariana_supabase_postgres') },
+    credentials: { postgres: newCredential('supabase') },
     position: [1140, 700],
     subnodes: { embedding: ragEmbeddings },
   },

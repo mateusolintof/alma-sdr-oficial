@@ -26,30 +26,29 @@ H_AUTH="api_access_token: $CHATWOOT_API_TOKEN"
 H_JSON="Content-Type: application/json"
 
 # ============ Teams ============
-create_team() {
-  local name="$1"
-  local existing
-  existing=$(curl -s "$API/teams" -H "$H_AUTH" | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')
-  if [ -n "$existing" ]; then
-    echo "  · team \"$name\" já existe (id $existing)"
-    return
-  fi
-  resp=$(curl -s -X POST "$API/teams" -H "$H_AUTH" -H "$H_JSON" \
-    -d "{\"name\":\"$name\",\"description\":\"Seed Mariana\"}")
-  new_id=$(echo "$resp" | jq -r '.id // empty')
-  if [ -n "$new_id" ]; then
-    echo "  ✓ team \"$name\" criado (id $new_id)"
-  else
-    echo "  ✗ team \"$name\" falhou: $resp"
-  fi
-}
+# Topologia FINAL — 3 teams (action-oriented):
+#
+#   Mariana SDR (id 6)        — Lead sendo qualificado pela Mariana. Marco não age.
+#   Atendimento Humano (id 7) — AÇÃO REQUERIDA. Handoff fresh, lead pediu humano,
+#                                compliance, escalation. Marco responde agora.
+#   Acompanhamento (id 8)     — PASSIVO. Call agendada, pós-call em nurture,
+#                                follow-up de longo prazo. Marco acompanha sem
+#                                pressão de responder.
+#
+# Distinção fina dentro de cada team via LABELS (não via team adicional):
+#   - Em Atendimento Humano: handoff_marco, compliance_hold, escalation_price, lead_request
+#   - Em Acompanhamento:     agendado, pos_call, nurture, proposta_enviada
+#
+# Os 3 teams ja foram criados manualmente. Este script só lista pra validar.
 
-echo "[Teams]"
-create_team "atendimento marco"
-create_team "mariana ativa"
-create_team "handoff aguardando marco"
-create_team "agendado"
-create_team "nao qualificado"
+echo "[Teams (já existentes)]"
+curl -s "$API/teams" -H "$H_AUTH" | jq -r '.[] | "  · " + .name + " (id " + (.id|tostring) + ")"'
+echo ""
+echo "  Esperado: \"Mariana SDR\", \"Atendimento Humano\", \"Acompanhamento\""
+echo "  IDs a setar em settings:"
+echo "    team_mariana_ativa_id (Mariana SDR)"
+echo "    team_atendimento_humano_id (Atendimento Humano)"
+echo "    team_acompanhamento_id (Acompanhamento)"
 
 # ============ Labels ============
 create_label() {

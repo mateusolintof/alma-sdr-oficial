@@ -41,17 +41,18 @@ Não use Docker Compose como caminho de implementação. Os serviços já existe
 
 **n8n credentials** (API keys, tokens) são criadas via UI do n8n com nomes canônicos. Workflows referenciam por nome — n8n liga automaticamente.
 
-| Nome canônico | Tipo | Header / Conn | Uso |
-|---|---|---|---|
-| `mariana_chatwoot_api` | httpHeaderAuth | `api_access_token` | Único caminho de leitura/escrita Chatwoot |
-| `mariana_supabase_postgres` | postgres | session pooler | Banco de dados |
-| `mariana_redis_embedded` | redis | local | Batching de mensagens fragmentadas |
-| `mariana_openai` | openAiApi | Bearer | Embeddings (RAG) + Whisper (transcrição) |
-| `mariana_anthropic` | httpHeaderAuth | `x-api-key` | Claude Sonnet 4.6 — cérebro do agente |
-| `mariana_elevenlabs` | httpHeaderAuth | `xi-api-key` | TTS para áudios WhatsApp |
-| `mariana_google_calendar` | googleCalendarOAuth2Api | OAuth2 | FreeBusy + create events Marco |
-| `mariana_meta_admin` | httpHeaderAuth | Bearer | **APENAS** gerenciar HSMs (submit/list/delete templates). Nunca para mensagens. |
-| `mariana_n8n_internal` | httpHeaderAuth | header customizado | Chamadas HTTP do n8n para o próprio n8n |
+| Nome canônico | Tipo n8n | Uso |
+|---|---|---|
+| `chatwoot` | httpHeaderAuth (`api_access_token`) | Único caminho de leitura/escrita Chatwoot |
+| `supabase` | postgres (session pooler 5432) | Banco de dados de negócio (contacts, conversations, messages, eventos) |
+| `redis` | redis | Fila Bull do queue mode + batching de mensagens fragmentadas |
+| `openai` | openAiApi (credencial dedicada) | Embeddings (RAG) + Whisper (transcrição) |
+| `anthropic` | anthropicApi (credencial dedicada) | Claude Sonnet 4.6 — cérebro do agente |
+| `elevenlabs` | httpHeaderAuth (`xi-api-key`) | TTS para áudios WhatsApp |
+| `google_calendar` | googleCalendarOAuth2Api | FreeBusy + create events Marco |
+| `meta_admin` | httpBearerAuth | **APENAS** gerenciar HSMs + Health Check. Nunca para mensagens. |
+
+Decisão: nomes simples (sem prefixo `mariana_`) porque o n8n da Alma é dedicado — não há conflito com outras instâncias.
 
 ## Fonte de verdade funcional
 
@@ -86,15 +87,19 @@ Topologia proposta (pós consolidação dos 13 do SPEC original em 7 produtivos)
 - `MARIANA_TEST_Failing_Workflow` — fixture pra validar Error_Logger.
 - `MARIANA_TEST_Trampoline` — aciona Failing manualmente.
 
-**Teams Chatwoot (account configurado):**
+**Teams Chatwoot (account 1 = Alma):**
 
-| ID (a definir no setup) | Nome | Atribuído quando |
-|---|---|---|
-| 1 | `atendimento marco` | Lead em jornada existente OU jornada com Marco em andamento |
-| 2 | `mariana ativa` | Lead novo sendo qualificado pela Mariana |
-| 3 | `handoff aguardando marco` | Pós-handoff Mariana (qualified, compliance, escalation) |
-| 4 | `agendado` | Lead com call agendada — Marco gerencia |
-| 5 | `nao qualificado` | Pós-handoff Mariana com outcome `ai_unqualified` |
+Topologia de **3 teams (action-oriented)** — team representa AÇÃO REQUERIDA, distinção fina via labels.
+
+| ID | Nome | Quando lead vai pra cá | Marco precisa agir? |
+|---|---|---|---|
+| 6 | `Mariana SDR` | Lead sendo qualificado pela Mariana | Não (passivo) |
+| 7 | `Atendimento Humano` | Handoff fresh, lead pediu humano, compliance, escalation | **Sim, agora** (fila quente) |
+| 8 | `Acompanhamento` | Call agendada, pós-call, nurture, proposta enviada | Não (acompanha passivamente) |
+
+**Distinção fina via labels dentro de cada team**:
+- Em `Atendimento Humano`: `handoff_marco`, `compliance_hold`, `escalation_price`, `lead_request`
+- Em `Acompanhamento`: `agendado`, `pos_call`, `nurture`, `proposta_enviada`
 
 Use underscore em nomes técnicos. Não misture hífen e underscore. Labels Chatwoot podem ter espaço (UX).
 

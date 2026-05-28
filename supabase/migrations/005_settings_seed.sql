@@ -54,18 +54,18 @@ ON CONFLICT (key) DO NOTHING;
 
 -- ============ Chatwoot ============
 INSERT INTO public.settings (key, value, description) VALUES
-  ('chatwoot_account_id', '0'::jsonb,
-    'Account ID Chatwoot. PREENCHER após criar account.')
+  ('chatwoot_account_id', '1'::jsonb,
+    'Account ID Chatwoot da Alma (Igor é account 2). Confirmado 2026-05-28.')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings (key, value, description) VALUES
-  ('chatwoot_inbox_whatsapp_id', '0'::jsonb,
-    'Inbox WhatsApp Cloud Chatwoot. PREENCHER após seed-chatwoot.sh.')
+  ('chatwoot_inbox_whatsapp_id', '3'::jsonb,
+    'Inbox WhatsApp Cloud da Alma ("Alma Whatsapp api"). Confirmado 2026-05-28.')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings (key, value, description) VALUES
   ('chatwoot_inbox_instagram_id', '0'::jsonb,
-    'Inbox Instagram Chatwoot. PREENCHER após seed-chatwoot.sh.')
+    'Inbox Instagram Chatwoot. PREENCHER após criar inbox IG na conta da Alma.')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings (key, value, description) VALUES
@@ -73,29 +73,20 @@ INSERT INTO public.settings (key, value, description) VALUES
     'HMAC secret pro webhook Chatwoot→n8n. Validado em MARIANA_Inbound_Chatwoot ANTES de processar.')
 ON CONFLICT (key) DO NOTHING;
 
+-- Topologia de 3 teams (decisão 2026-05-28):
 INSERT INTO public.settings (key, value, description) VALUES
-  ('team_atendimento_marco_id', '0'::jsonb,
-    'Team Chatwoot "atendimento marco" (lead em jornada com Marco)')
+  ('team_mariana_ativa_id', '6'::jsonb,
+    'Team Chatwoot "Mariana SDR" — lead sendo qualificado pela Mariana. Marco não age.')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings (key, value, description) VALUES
-  ('team_mariana_ativa_id', '0'::jsonb,
-    'Team Chatwoot "mariana ativa" (lead novo qualificando)')
+  ('team_atendimento_humano_id', '7'::jsonb,
+    'Team Chatwoot "Atendimento Humano" — AÇÃO REQUERIDA. Handoff fresh, lead pediu humano, compliance, escalation.')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings (key, value, description) VALUES
-  ('team_handoff_aguardando_id', '0'::jsonb,
-    'Team Chatwoot "handoff aguardando marco" (pós-handoff fora horário)')
-ON CONFLICT (key) DO NOTHING;
-
-INSERT INTO public.settings (key, value, description) VALUES
-  ('team_agendado_id', '0'::jsonb,
-    'Team Chatwoot "agendado" (lead com call agendada)')
-ON CONFLICT (key) DO NOTHING;
-
-INSERT INTO public.settings (key, value, description) VALUES
-  ('team_nao_qualificado_id', '0'::jsonb,
-    'Team Chatwoot "nao qualificado" (pós-handoff unqualified)')
+  ('team_acompanhamento_id', '8'::jsonb,
+    'Team Chatwoot "Acompanhamento" — PASSIVO. Call agendada, pós-call, nurture, proposta enviada.')
 ON CONFLICT (key) DO NOTHING;
 
 -- ============ Agente Claude ============

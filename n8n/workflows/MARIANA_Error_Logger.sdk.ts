@@ -77,7 +77,7 @@ VALUES (
       },
     },
     credentials: {
-      postgres: newCredential('mariana_supabase_postgres'),
+      postgres: newCredential('supabase'),
     },
     position: [540, 300],
   },

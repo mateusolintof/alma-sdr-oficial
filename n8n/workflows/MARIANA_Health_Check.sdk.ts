@@ -40,7 +40,7 @@ const pingChatwoot = node({
       },
     },
     credentials: {
-      httpHeaderAuth: newCredential('mariana_chatwoot_api'),
+      httpHeaderAuth: newCredential('chatwoot'),
     },
     position: [540, 100],
   },
@@ -63,7 +63,7 @@ const pingMeta = node({
       },
     },
     credentials: {
-      httpHeaderAuth: newCredential('mariana_meta_admin'),
+      httpHeaderAuth: newCredential('meta_admin'),
     },
     position: [540, 200],
   },
@@ -80,7 +80,7 @@ const pingSupabase = node({
       query: 'SELECT 1 AS ok;',
     },
     credentials: {
-      postgres: newCredential('mariana_supabase_postgres'),
+      postgres: newCredential('supabase'),
     },
     position: [540, 300],
   },
@@ -95,15 +95,15 @@ const pingOpenAi = node({
     parameters: {
       method: 'GET',
       url: 'https://api.openai.com/v1/models',
-      authentication: 'genericCredentialType',
-      genericAuthType: 'httpBearerAuth',
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'openAiApi',
       options: {
         timeout: 5000,
         response: { response: { fullResponse: true, neverError: true } },
       },
     },
     credentials: {
-      httpBearerAuth: newCredential('mariana_openai'),
+      openAiApi: newCredential('openai'),
     },
     position: [540, 400],
   },
@@ -118,8 +118,8 @@ const pingAnthropic = node({
     parameters: {
       method: 'GET',
       url: 'https://api.anthropic.com/v1/models',
-      authentication: 'genericCredentialType',
-      genericAuthType: 'httpHeaderAuth',
+      authentication: 'predefinedCredentialType',
+      nodeCredentialType: 'anthropicApi',
       sendHeaders: true,
       headerParameters: {
         parameters: [{ name: 'anthropic-version', value: '2023-06-01' }],
@@ -130,7 +130,7 @@ const pingAnthropic = node({
       },
     },
     credentials: {
-      httpHeaderAuth: newCredential('mariana_anthropic'),
+      anthropicApi: newCredential('anthropic'),
     },
     position: [540, 500],
   },
@@ -153,7 +153,7 @@ const pingElevenLabs = node({
       },
     },
     credentials: {
-      httpHeaderAuth: newCredential('mariana_elevenlabs'),
+      httpHeaderAuth: newCredential('elevenlabs'),
     },
     position: [540, 600],
   },
@@ -171,7 +171,7 @@ const pingGoogleCalendar = node({
       calendar: { __rl: true, mode: 'list', value: 'primary' },
     },
     credentials: {
-      googleCalendarOAuth2Api: newCredential('mariana_google_calendar'),
+      googleCalendarOAuth2Api: newCredential('google_calendar'),
     },
     position: [540, 700],
   },
@@ -201,7 +201,7 @@ const snapshot = node({
       query: 'SELECT public.health_snapshot() AS snapshot;',
     },
     credentials: {
-      postgres: newCredential('mariana_supabase_postgres'),
+      postgres: newCredential('supabase'),
     },
     position: [1140, 400],
   },
@@ -223,7 +223,7 @@ const writeHealthEvent = node({
       },
     },
     credentials: {
-      postgres: newCredential('mariana_supabase_postgres'),
+      postgres: newCredential('supabase'),
     },
     position: [1440, 400],
   },
