@@ -4,21 +4,36 @@
 #
 # Uso: bash scripts/ingest-rag.sh
 #
-# Pré-requisitos (.env):
-#   OPENAI_API_KEY, SUPABASE_DB_URL
+# Pré-requisitos: credenciais em .claude/CREDENCIAIS.md (single source of truth)
+#   OPENAI_API_KEY, SUPABASE_DB_CONNECTION_STRING (ou SUPABASE_DB_URL)
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 CORPUS_DIR="$REPO_DIR/rag/corpus"
+CREDS_FILE="$REPO_DIR/.claude/CREDENCIAIS.md"
 
-if [ -f "$REPO_DIR/.env" ]; then
-  set -a; . "$REPO_DIR/.env"; set +a
+# Carrega só linhas tipo KEY=value do CREDENCIAIS.md, ignorando markdown/JSON/comentários.
+if [ -f "$CREDS_FILE" ]; then
+  while IFS='' read -r line; do
+    if [[ "$line" =~ ^[A-Z][A-Z0-9_]*= ]]; then
+      key="${line%%=*}"
+      value="${line#*=}"
+      value="${value#\"}"
+      value="${value%\"}"
+      export "$key=$value"
+    fi
+  done < "$CREDS_FILE"
 fi
 
-: "${OPENAI_API_KEY:?OPENAI_API_KEY ausente}"
-: "${SUPABASE_DB_URL:?SUPABASE_DB_URL ausente}"
+# Aceita SUPABASE_DB_CONNECTION_STRING como alias de SUPABASE_DB_URL
+if [ -z "${SUPABASE_DB_URL:-}" ] && [ -n "${SUPABASE_DB_CONNECTION_STRING:-}" ]; then
+  export SUPABASE_DB_URL="$SUPABASE_DB_CONNECTION_STRING"
+fi
+
+: "${OPENAI_API_KEY:?OPENAI_API_KEY ausente em .claude/CREDENCIAIS.md}"
+: "${SUPABASE_DB_URL:?SUPABASE_DB_URL/SUPABASE_DB_CONNECTION_STRING ausente em .claude/CREDENCIAIS.md}"
 
 if [ ! -d "$CORPUS_DIR" ]; then
   echo "ERRO: $CORPUS_DIR não existe"
