@@ -268,6 +268,34 @@ Tabela viva. Preencher após criação de cada workflow.
 | MARIANA_TEST_Failing_Workflow | TBD | — |
 | MARIANA_TEST_Trampoline | TBD | — |
 
+## Chatwoot — erro "Account limit exceeded" ao criar inbox
+
+**Sintoma**: ao tentar criar uma inbox (qualquer tipo: WhatsApp Cloud, Instagram, etc.), Chatwoot retorna `Account limit exceeded. Upgrade to a higher plan`.
+
+**Causa real**: NÃO é limit de uso. É a `installation_config` `ACCOUNT_INBOXES_LIMIT` setada em valor baixo (ou `0`). A função em `app/helpers/api/v1/inboxes_helper.rb#validate_limit` compara `account.inboxes.count >= account.usage_limits[:inboxes]` — quando limit é 0, qualquer count satisfaz e bloqueia.
+
+**Onde NÃO está**: tela de Features da account (essa só liga/desliga features tipo `channel_facebook`, `channel_instagram` — não tem `channel_whatsapp` aqui). Não é env var no Portainer.
+
+**Onde está**: tabela `installation_configs` no DB do Chatwoot. Edita via:
+
+1. **Super Admin → Settings → General** (UI)
+2. **OU via SQL no postgres do Chatwoot**:
+   ```sql
+   -- Diagnóstico
+   SELECT name, value FROM installation_configs
+   WHERE name IN ('ACCOUNT_INBOXES_LIMIT', 'ACCOUNT_AGENTS_LIMIT');
+
+   -- Remover limit (volta pro default ChatwootApp.max_limit, geralmente alto)
+   DELETE FROM installation_configs WHERE name = 'ACCOUNT_INBOXES_LIMIT';
+
+   -- OU setar valor alto
+   UPDATE installation_configs SET value = '--- 1000\n' WHERE name = 'ACCOUNT_INBOXES_LIMIT';
+   ```
+
+**Tested**: 2026-05-28 na account Alma (id 1) — bloqueava criação de inbox WhatsApp Cloud com 0 inboxes existentes. Resolvido após ajustar `ACCOUNT_INBOXES_LIMIT`.
+
+---
+
 ## Resposta a incident "Mariana respondeu errado"
 
 **Procedimento de contenção imediata** (lição Igor 2026-05-18):
