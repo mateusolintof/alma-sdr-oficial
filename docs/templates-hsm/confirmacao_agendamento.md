@@ -8,13 +8,13 @@
 ## Body
 
 ```
-{{1}}, conversa marcada com o Marco.
+Marquei sua conversa com o Marco, {{1}}.
 
 Data: {{2}}
 Horário: {{3}}
 Link da call: {{4}}
 
-Qualquer imprevisto antes da hora é só me chamar aqui.
+Qualquer imprevisto antes da hora é só me avisar.
 ```
 
 ## Variáveis
