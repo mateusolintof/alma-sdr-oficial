@@ -3,24 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Guia da Mariana — Como o sistema funciona</title>
+<title>Guia da Mariana · mapa do sistema</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    /* paper neutrals — warm, tinted toward the brand hue, never pure white/black */
     --bg:        oklch(0.985 0.006 80);
     --bg-2:      oklch(0.963 0.008 78);
+    --bg-3:      oklch(0.945 0.010 78);
     --card:      oklch(0.997 0.003 80);
     --ink:       oklch(0.27 0.022 65);
     --ink-soft:  oklch(0.46 0.022 65);
     --ink-faint: oklch(0.62 0.016 68);
     --line:      oklch(0.90 0.008 78);
     --line-2:    oklch(0.83 0.010 78);
-    /* accent — deep petrol/ink-teal, distinct from every journey hue, used sparingly */
     --accent:        oklch(0.50 0.082 222);
     --accent-strong: oklch(0.41 0.090 224);
-    /* legacy alias kept so inline var(--brand) references still resolve */
     --brand: var(--accent);
-    /* journey palette — calibrated categorical set: even lightness band, restrained chroma */
+    /* journey palette — categorical, calibrated lightness band */
     --c-entrada:  oklch(0.56 0.105 240);
     --c-quali:    oklch(0.54 0.110 290);
     --c-agenda:   oklch(0.57 0.100 152);
@@ -28,687 +29,1320 @@
     --c-handoff:  oklch(0.60 0.120 45);
     --c-stop:     oklch(0.55 0.140 25);
     --c-infra:    oklch(0.58 0.020 240);
-    /* default accent for elements that don't set one */
     --row: var(--c-infra);
     --radius: 14px;
-    --shadow: 0 1px 2px oklch(0.45 0.03 60 / .05), 0 8px 28px oklch(0.45 0.03 60 / .07);
+    --shadow: 0 1px 2px oklch(0.45 0.03 60 / .05), 0 10px 30px oklch(0.45 0.03 60 / .07);
+    --shadow-lift: 0 2px 6px oklch(0.45 0.03 60 / .08), 0 18px 46px oklch(0.45 0.03 60 / .12);
+    --font-display: "Bricolage Grotesque", "Hanken Grotesk", system-ui, sans-serif;
+    --font-body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    --ease: cubic-bezier(.22,1,.36,1);
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+  html { scroll-behavior: smooth; }
   body {
     margin: 0;
     background:
-      radial-gradient(1100px 520px at 78% -260px, var(--bg-2), transparent 70%),
+      radial-gradient(1200px 560px at 82% -300px, var(--bg-2), transparent 70%),
       var(--bg);
     color: var(--ink);
-    font: 16.5px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font: 16.5px/1.65 var(--font-body);
     -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
   }
-  /* editorial serif for display/section headings */
-  h1, h3.big, .analogy .lbl, nav.toc .brand {
-    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  h1, h2, h3, .st-title, .panel-title, .cluster-title { font-family: var(--font-display); }
+
+  /* ============ TOPBAR ============ */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 16px;
+    padding: 11px clamp(16px, 4vw, 40px);
+    background: color-mix(in oklab, var(--bg) 82%, transparent);
+    backdrop-filter: saturate(1.4) blur(10px);
+    border-bottom: 1px solid var(--line);
   }
-  .layout { display: flex; gap: 0; align-items: flex-start; max-width: 1320px; margin: 0 auto; }
-
-  /* ---------- TOC lateral ---------- */
-  nav.toc {
-    position: sticky; top: 0; align-self: flex-start;
-    width: 264px; min-width: 264px; height: 100vh; overflow-y: auto;
-    padding: 30px 20px; border-right: 1px solid var(--line);
-    background: color-mix(in oklab, var(--bg) 70%, transparent); backdrop-filter: blur(8px);
+  .tb-brand { font: 600 16px/1 var(--font-display); letter-spacing: -.2px; color: var(--ink); background: none; border: 0; cursor: pointer; padding: 4px 0; }
+  .tb-brand b { color: var(--accent); font-weight: 700; }
+  .tb-crumbs { font-size: 13px; color: var(--ink-faint); display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .tb-crumbs .sep { opacity: .5; }
+  .tb-crumbs .here { color: var(--ink-soft); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tb-actions { display: flex; gap: 8px; flex: none; }
+  .tb-btn {
+    font: 600 13px/1 var(--font-body); color: var(--ink-soft); cursor: pointer;
+    background: var(--card); border: 1px solid var(--line-2); border-radius: 9px;
+    padding: 8px 12px; display: inline-flex; align-items: center; gap: 7px;
+    transition: border-color .16s, color .16s, background .16s;
   }
-  nav.toc .brand { font-weight: 600; font-size: 20px; letter-spacing: -.2px; margin-bottom: 3px; }
-  nav.toc .brand span { color: var(--accent); }
-  nav.toc .sub { color: var(--ink-faint); font-size: 12px; margin-bottom: 22px; line-height: 1.45; }
-  nav.toc a {
-    display: block; color: var(--ink-soft); text-decoration: none;
-    padding: 7px 11px; border-radius: 8px; font-size: 14px; margin: 1px 0;
-    transition: background .16s ease, color .16s ease;
+  .tb-btn:hover { color: var(--accent-strong); border-color: color-mix(in oklab, var(--accent) 40%, var(--line-2)); }
+  .tb-btn.on { background: color-mix(in oklab, var(--accent) 14%, var(--card)); color: var(--accent-strong); border-color: color-mix(in oklab, var(--accent) 45%, var(--line)); }
+  .tb-btn .cnt { font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; display: grid; place-items: center; background: color-mix(in oklab, var(--accent) 18%, var(--card)); color: var(--accent-strong); font-weight: 700; }
+  .tb-btn .cnt.zero { opacity: .4; }
+
+  /* ============ SHELL ============ */
+  .wrap { max-width: 1080px; margin: 0 auto; padding: clamp(24px, 5vw, 56px) clamp(16px, 4vw, 40px) 120px; }
+  [hidden] { display: none !important; }
+
+  /* ============ MAP HERO ============ */
+  .hero { margin-bottom: 30px; }
+  .kicker { color: var(--accent); font-weight: 700; font-size: 12px; letter-spacing: 2.4px; text-transform: uppercase; }
+  .hero h1 { font-size: clamp(31px, 5.2vw, 48px); line-height: 1.04; margin: 10px 0 14px; letter-spacing: -.6px; font-weight: 700; max-width: 16ch; }
+  .hero .lead { font-size: clamp(17px, 2.2vw, 19.5px); line-height: 1.55; color: var(--ink-soft); max-width: 60ch; }
+  .hero .lead b { color: var(--ink); font-weight: 650; }
+
+  .usehint {
+    display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 22px; padding: 13px 17px;
+    background: color-mix(in oklab, var(--accent) 6%, var(--card));
+    border: 1px solid color-mix(in oklab, var(--accent) 20%, var(--line));
+    border-radius: 12px; font-size: 13.5px; color: var(--accent-strong);
   }
-  nav.toc a:hover { background: color-mix(in oklab, var(--accent) 9%, transparent); color: var(--accent-strong); }
-  nav.toc a.group { margin-top: 18px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--ink-faint); padding-left: 11px; pointer-events: none; }
-  nav.toc a.lvl1 { font-weight: 600; color: var(--ink); }
+  .usehint span { display: inline-flex; align-items: center; gap: 7px; }
+  .usehint b { font-weight: 700; }
 
-  /* ---------- conteúdo ---------- */
-  main { flex: 1; padding: 48px 56px 140px; min-width: 0; }
-  header.hero, section { max-width: 1000px; }
-  header.hero { margin-bottom: 8px; }
-  header.hero h1 { font-size: 42px; line-height: 1.08; margin: 4px 0 12px; letter-spacing: -.4px; font-weight: 600; }
-  header.hero .tag { color: var(--accent); font-weight: 700; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
-  header.hero p.lead { font-size: 19px; line-height: 1.6; color: var(--ink-soft); max-width: 64ch; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 22px 0 6px; }
+  .legend .it { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-soft); }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--row) 16%, transparent); }
 
-  .hint {
-    display: flex; gap: 10px; align-items: center; margin: 22px 0 0;
-    background: color-mix(in oklab, var(--accent) 8%, var(--card));
-    border: 1px solid color-mix(in oklab, var(--accent) 22%, var(--line));
-    color: var(--accent-strong); padding: 12px 16px; border-radius: 11px; font-size: 14px;
+  /* ============ SYSTEM MAP ============ */
+  .mapband-label { display: flex; align-items: center; gap: 11px; margin: 40px 0 4px; }
+  .mapband-label .ix { font: 700 12px/1 var(--font-mono); color: var(--ink-faint); letter-spacing: 1px; }
+  .mapband-label h2 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: -.2px; }
+  .mapband-label .rule { flex: 1; height: 1px; background: var(--line); }
+
+  .systemmap { margin: 14px 0 0; }
+  .station {
+    --row: var(--c-infra);
+    position: relative; display: grid;
+    grid-template-columns: 30px 44px 1fr auto; align-items: center; gap: 0 14px;
+    padding: 13px 16px 13px 0; cursor: pointer; border-radius: 13px;
+    transition: background .16s ease;
   }
+  .station:hover { background: color-mix(in oklab, var(--row) 6%, transparent); }
+  .station:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .st-rail { grid-column: 1; align-self: stretch; position: relative; display: flex; justify-content: center; }
+  .st-rail::before { content: ""; position: absolute; top: -10px; bottom: -10px; width: 2px; background: var(--line-2); }
+  .station:first-child .st-rail::before { top: 50%; }
+  .station.is-last .st-rail::before { bottom: 50%; }
+  .st-dot {
+    position: relative; z-index: 1; width: 14px; height: 14px; border-radius: 50%; align-self: center;
+    background: var(--card); box-shadow: inset 0 0 0 3px var(--row), 0 0 0 4px var(--bg);
+  }
+  .st-emoji {
+    grid-column: 2; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 21px;
+    background: color-mix(in oklab, var(--row) 14%, var(--card));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--row) 32%, transparent);
+  }
+  .st-body { grid-column: 3; min-width: 0; }
+  .st-title { font-size: 17px; font-weight: 650; letter-spacing: -.2px; display: block; }
+  .st-cap { font-size: 13.5px; color: var(--ink-soft); margin-top: 1px; }
+  .st-chips { grid-column: 4; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 280px; }
+  .st-open { grid-column: 4; color: var(--ink-faint); font-size: 13px; opacity: 0; transition: opacity .16s, transform .2s var(--ease); }
+  .station:hover .st-open { opacity: 1; transform: translateX(2px); }
 
-  section { margin: 72px 0; scroll-margin-top: 24px; }
-  h2.layer { font-size: 12px; letter-spacing: 2.2px; text-transform: uppercase; color: var(--accent); font-weight: 700; margin: 0 0 8px; }
-  h2.layer + h3 { margin-top: 0; }
-  h3.big { font-size: 30px; margin: 0 0 10px; letter-spacing: -.3px; font-weight: 600; }
-  h4 { font-size: 19px; margin: 32px 0 10px; font-weight: 650; letter-spacing: -.2px; }
-  p { margin: 11px 0; }
-  section > p { max-width: 72ch; }
-  .muted { color: var(--ink-soft); }
-  a[href^="#"] { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in oklab, var(--accent) 35%, transparent); }
-  a[href^="#"]:hover { color: var(--accent-strong); }
-
-  /* TL;DR — tinted panel, no side stripe */
-  .tldr {
+  .wf-chip {
+    font: 600 11.5px/1 var(--font-body); cursor: pointer;
     background: color-mix(in oklab, var(--accent) 7%, var(--card));
-    border: 1px solid color-mix(in oklab, var(--accent) 18%, var(--line));
-    padding: 14px 18px; border-radius: 12px; margin: 18px 0 26px; font-size: 15.5px; color: var(--ink);
+    border: 1px solid color-mix(in oklab, var(--accent) 24%, var(--line));
+    color: var(--accent-strong); padding: 6px 10px; border-radius: 8px;
+    display: inline-flex; align-items: center; gap: 5px; transition: background .15s, border-color .15s, transform .15s var(--ease);
+  }
+  .wf-chip::before { content: "⚙"; font-size: 10px; opacity: .7; }
+  .wf-chip:hover { background: color-mix(in oklab, var(--accent) 15%, var(--card)); transform: translateY(-1px); }
+  .wf-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* branch fan */
+  .branchwrap { display: grid; grid-template-columns: 30px 1fr; gap: 0 14px; margin-top: 2px; }
+  .branchwrap .stub { grid-column: 1; position: relative; }
+  .branchwrap .stub::before { content: ""; position: absolute; left: 50%; top: -10px; height: 22px; width: 2px; background: var(--line-2); }
+  .branchrow { grid-column: 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; padding: 14px 0 4px; }
+  .branch {
+    --row: var(--c-infra); position: relative; cursor: pointer;
+    border-radius: 13px; padding: 14px 15px;
+    border: 1px solid color-mix(in oklab, var(--row) 22%, var(--line));
+    border-top: 3px solid var(--row);
+    background: color-mix(in oklab, var(--row) 5%, var(--card));
+    transition: transform .16s var(--ease), box-shadow .16s, border-color .16s;
+  }
+  .branch:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .branch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .branch h5 { margin: 0 0 4px; font-size: 14.5px; display: flex; gap: 7px; align-items: center; font-weight: 700; }
+  .branch p { margin: 0; font-size: 12.8px; color: var(--ink-soft); line-height: 1.5; }
+  .branch .b-chip { margin-top: 9px; }
+
+  /* extra clusters: infra, data, glossary */
+  .clusters { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin-top: 16px; }
+  .cluster {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px 19px; box-shadow: var(--shadow);
+  }
+  .cluster-title { font-size: 15.5px; font-weight: 700; margin: 0 0 3px; display: flex; align-items: center; gap: 9px; }
+  .cluster-sub { font-size: 12.8px; color: var(--ink-soft); margin: 0 0 13px; }
+  .cluster-links { display: flex; flex-direction: column; gap: 7px; }
+  .clink {
+    display: flex; align-items: center; gap: 9px; cursor: pointer; text-align: left;
+    background: var(--bg-2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px;
+    font: 600 13.5px/1.3 var(--font-body); color: var(--ink); transition: background .15s, border-color .15s, transform .15s var(--ease);
+  }
+  .clink:hover { background: color-mix(in oklab, var(--accent) 8%, var(--card)); border-color: color-mix(in oklab, var(--accent) 30%, var(--line)); transform: translateX(2px); }
+  .clink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .clink .ci { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 14px; flex: none; background: color-mix(in oklab, var(--row, var(--c-infra)) 16%, var(--card)); }
+  .clink small { display: block; font-weight: 500; font-size: 11.5px; color: var(--ink-faint); margin-top: 1px; }
+
+  /* ============ PANELS (detail views) ============ */
+  .panel { display: none; }
+  .panel.active { display: block; animation: panelIn .34s var(--ease); }
+  @keyframes panelIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .panel-back {
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer; margin-bottom: 18px;
+    background: none; border: 0; padding: 6px 0; font: 600 14px/1 var(--font-body); color: var(--accent-strong);
+  }
+  .panel-back:hover { color: var(--accent); }
+  .panel-head { position: relative; display: flex; align-items: flex-start; gap: 15px; padding-bottom: 18px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .panel-ico { width: 50px; height: 50px; border-radius: 14px; display: grid; place-items: center; font-size: 25px; flex: none; background: color-mix(in oklab, var(--row) 15%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--row) 32%, transparent); }
+  .panel-head .ph-text { min-width: 0; }
+  .panel-tag { font: 700 11px/1 var(--font-mono); letter-spacing: .8px; text-transform: uppercase; color: var(--row); }
+  .panel-title { font-size: clamp(24px, 4vw, 32px); margin: 5px 0 0; letter-spacing: -.4px; font-weight: 700; line-height: 1.08; }
+  .panel-node { margin-top: 7px; font-size: 13px; color: var(--ink-faint); }
+  .panel-body { max-width: 760px; }
+  .panel-body > p { max-width: 70ch; }
+  .panel-body h4 { font-size: 18px; margin: 30px 0 8px; font-weight: 700; letter-spacing: -.2px; }
+  .panel-body p { margin: 11px 0; }
+  .muted { color: var(--ink-soft); }
+
+  .tldr {
+    background: color-mix(in oklab, var(--row, var(--accent)) 8%, var(--card));
+    border: 1px solid color-mix(in oklab, var(--row, var(--accent)) 20%, var(--line));
+    padding: 14px 18px; border-radius: 12px; margin: 4px 0 22px; font-size: 15px;
   }
   .tldr b { color: var(--accent-strong); }
 
-  /* legenda de cores */
-  .legend { display: flex; flex-wrap: wrap; gap: 11px 20px; margin: 20px 0; padding: 18px 20px; background: var(--card); border-radius: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
-  .legend .it { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--ink-soft); }
-  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  /* flow */
+  .flow { display: flex; flex-direction: column; gap: 0; margin: 22px 0; }
+  .fbox {
+    --row: var(--c-infra); position: relative;
+    background: color-mix(in oklab, var(--row) 5%, var(--card));
+    border: 1px solid color-mix(in oklab, var(--row) 20%, var(--line));
+    border-radius: 12px; padding: 13px 16px;
+  }
+  .fbox .step-n { font: 700 10.5px/1 var(--font-mono); color: var(--row); letter-spacing: 1.1px; display: flex; align-items: center; gap: 7px; }
+  .fbox .step-n::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--row); flex: none; }
+  .fbox .step-t { font-weight: 650; margin-top: 4px; }
+  .fbox .step-d { color: var(--ink-soft); font-size: 14px; margin-top: 3px; }
+  .farrow { align-self: center; color: var(--line-2); font-size: 17px; line-height: 1; padding: 6px 0; }
 
-  /* tooltips */
+  .node-badge {
+    display: inline-block; font: 500 11px/1.4 var(--font-mono);
+    background: color-mix(in oklab, var(--accent) 7%, var(--card));
+    border: 1px solid color-mix(in oklab, var(--accent) 22%, var(--line)); color: var(--accent-strong);
+    padding: 1px 7px; border-radius: 6px; margin-left: 4px; cursor: help; vertical-align: baseline;
+  }
+
+  .branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 13px; margin: 20px 0; }
+  .branches .branch { cursor: default; }
+  .branches .branch:hover { transform: none; box-shadow: none; }
+
+  table.tbl { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  table.tbl th, table.tbl td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.tbl tr:last-child td { border-bottom: none; }
+  table.tbl th { color: var(--ink-faint); font-size: 11px; text-transform: uppercase; letter-spacing: .6px; background: var(--bg-2); font-weight: 700; }
+  table.tbl tr:hover td { background: color-mix(in oklab, var(--accent) 4%, transparent); }
+  code.k { font: 500 12.5px/1 var(--font-mono); background: var(--bg-2); padding: 2px 6px; border-radius: 5px; color: var(--accent-strong); border: 1px solid var(--line); }
+
+  .callout { border-radius: 12px; padding: 14px 17px; margin: 20px 0; font-size: 14.5px; border: 1px solid var(--line); }
+  .callout.warn { background: color-mix(in oklab, var(--c-followup) 12%, var(--card)); border-color: color-mix(in oklab, var(--c-followup) 32%, var(--line)); }
+  .callout.info { background: color-mix(in oklab, var(--accent) 8%, var(--card)); border-color: color-mix(in oklab, var(--accent) 24%, var(--line)); }
+  .callout.tip  { background: color-mix(in oklab, var(--c-agenda) 11%, var(--card)); border-color: color-mix(in oklab, var(--c-agenda) 30%, var(--line)); }
+
+  .analogy { background: color-mix(in oklab, var(--accent) 6%, var(--card)); border: 1px dashed color-mix(in oklab, var(--accent) 38%, var(--line)); border-radius: 13px; padding: 16px 19px; margin: 20px 0; }
+  .analogy .lbl { font: 700 12.5px/1 var(--font-display); font-style: italic; color: var(--accent-strong); }
+  .analogy p { margin: 8px 0 0; }
+
+  .grouphead { display: flex; align-items: center; gap: 11px; margin: 36px 0 6px; }
+  .grouphead .gico { font-size: 21px; }
+  .grouphead h4 { margin: 0; font-size: 18px; }
+
+  .xlink { color: var(--accent); cursor: pointer; font-weight: 600; border-bottom: 1px solid color-mix(in oklab, var(--accent) 35%, transparent); }
+  .xlink:hover { color: var(--accent-strong); }
+
   .termo {
     border-bottom: 1.5px dashed color-mix(in oklab, var(--accent) 55%, transparent); cursor: help;
-    position: relative; color: var(--accent-strong); font-weight: 600;
-  }
-  .termo:hover::after {
-    content: attr(data-tip);
-    position: absolute; left: 50%; bottom: 145%; transform: translateX(-50%);
-    width: max-content; max-width: 320px; white-space: normal;
-    background: oklch(0.24 0.018 65); color: oklch(0.95 0.01 80); border: 1px solid oklch(0.40 0.02 65);
-    padding: 11px 14px; border-radius: 10px; font-size: 13px; font-weight: 400; line-height: 1.55;
-    box-shadow: 0 10px 34px oklch(0.3 0.02 60 / .22); z-index: 50; text-align: left;
-  }
-  .termo:hover::before {
-    content: ""; position: absolute; left: 50%; bottom: 145%; transform: translate(-50%, 60%);
-    border: 6px solid transparent; border-top-color: oklch(0.24 0.018 65); z-index: 51;
+    color: var(--accent-strong); font-weight: 600;
   }
 
-  /* cards / details */
-  details.card {
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: var(--radius); margin: 16px 0; overflow: hidden; box-shadow: var(--shadow);
-  }
-  details.card > summary {
-    list-style: none; cursor: pointer; padding: 18px 22px; font-weight: 650; font-size: 18px;
-    display: flex; align-items: center; gap: 13px; user-select: none; transition: background .16s ease;
-  }
-  details.card > summary:hover { background: var(--bg-2); }
-  details.card > summary::-webkit-details-marker { display: none; }
-  details.card > summary .chev { margin-left: auto; color: var(--ink-faint); transition: transform .22s cubic-bezier(.22,1,.36,1); font-size: 13px; }
-  details.card[open] > summary .chev { transform: rotate(90deg); }
-  details.card[open] > summary { border-bottom: 1px solid var(--line); }
-  details.card > summary .ico {
-    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; flex: none;
-    background: color-mix(in oklab, var(--accent) 14%, var(--card));
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, transparent);
-  }
-  details.card .body { padding: 4px 22px 24px; }
-  details.card .body > :first-child { margin-top: 18px; }
-
-  .pill { font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 99px; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; }
+  /* pill tags */
+  .pill { font: 700 10.5px/1 var(--font-body); padding: 4px 9px; border-radius: 99px; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; display: inline-block; }
   .pill-accent { background: color-mix(in oklab, var(--accent) 14%, var(--card)); color: var(--accent-strong); }
   .pill-ok     { background: color-mix(in oklab, var(--c-agenda) 16%, var(--card)); color: oklch(0.42 0.09 152); }
   .pill-alert  { background: color-mix(in oklab, var(--c-stop) 15%, var(--card)); color: oklch(0.45 0.13 25); }
   .pill-muted  { background: var(--bg-2); color: var(--ink-faint); box-shadow: inset 0 0 0 1px var(--line); }
 
-  /* ---------- fluxograma caixa-e-seta ---------- */
-  .flow { display: flex; flex-direction: column; gap: 0; margin: 24px 0; }
-  .fbox {
-    --row: var(--c-infra);
-    background: color-mix(in oklab, var(--row) 5%, var(--card));
-    border: 1px solid color-mix(in oklab, var(--row) 20%, var(--line));
-    border-radius: 11px; padding: 13px 17px; position: relative;
+  /* ============ FLOATING TOOLTIP ============ */
+  #tt {
+    position: fixed; z-index: 90; max-width: 320px; pointer-events: none;
+    background: oklch(0.24 0.018 65); color: oklch(0.95 0.01 80);
+    border: 1px solid oklch(0.40 0.02 65); padding: 10px 13px; border-radius: 10px;
+    font: 400 13px/1.55 var(--font-body); box-shadow: 0 12px 38px oklch(0.3 0.02 60 / .26);
+    opacity: 0; transform: translateY(3px); transition: opacity .13s ease, transform .13s ease;
   }
-  .fbox .step-n { font-size: 10.5px; color: var(--row); font-weight: 700; letter-spacing: 1.2px; display: flex; align-items: center; gap: 7px; }
-  .fbox .step-n::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--row); flex: none; }
-  .fbox .step-t { font-weight: 600; margin-top: 2px; }
-  .fbox .step-d { color: var(--ink-soft); font-size: 14px; margin-top: 3px; }
-  .farrow { align-self: center; color: var(--line-2); font-size: 18px; line-height: 1; padding: 5px 0; }
-  .node-badge {
-    display: inline-block; font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 11px; background: color-mix(in oklab, var(--accent) 7%, var(--card));
-    border: 1px solid color-mix(in oklab, var(--accent) 22%, var(--line)); color: var(--accent-strong);
-    padding: 1px 7px; border-radius: 6px; margin-left: 6px; cursor: help; position: relative;
+  #tt.on { opacity: 1; transform: none; }
+  #tt::after { content: ""; position: absolute; left: var(--ax, 50%); width: 0; height: 0; border: 6px solid transparent; }
+  #tt.below::after { top: -12px; border-bottom-color: oklch(0.24 0.018 65); transform: translateX(-50%); }
+  #tt:not(.below)::after { bottom: -12px; border-top-color: oklch(0.24 0.018 65); transform: translateX(-50%); }
+
+  /* ============ NOTES ============ */
+  body.note-mode { cursor: crosshair; }
+  body.note-mode [data-note-anchor] { transition: box-shadow .15s; }
+  body.note-mode [data-note-anchor]:hover {
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--c-followup) 60%, transparent);
+    border-radius: 8px;
   }
-  .node-badge:hover::after {
-    content: attr(data-tip); position: absolute; left: 0; bottom: 135%;
-    width: max-content; max-width: 280px; white-space: normal;
-    background: oklch(0.24 0.018 65); color: oklch(0.95 0.01 80); border: 1px solid oklch(0.40 0.02 65); padding: 9px 12px;
-    border-radius: 9px; font-size: 12px; font-family: -apple-system, sans-serif; line-height: 1.55;
-    box-shadow: 0 10px 34px oklch(0.3 0.02 60 / .22); z-index: 50;
+  .note-flag {
+    position: absolute; top: -9px; right: -9px; z-index: 5;
+    width: 22px; height: 22px; border-radius: 50% 50% 50% 2px; cursor: pointer;
+    background: var(--c-followup); color: oklch(0.99 0.01 80); border: 2px solid var(--bg);
+    font-size: 11px; display: grid; place-items: center; box-shadow: 0 3px 9px oklch(0.4 0.05 60 / .3);
+    transition: transform .15s var(--ease);
   }
+  .note-flag:hover { transform: scale(1.15); }
+  [data-note-anchor] { position: relative; }
+  .note-hi { box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-followup) 60%, transparent) !important; border-radius: 10px; transition: box-shadow .3s; }
 
-  /* branch box (bifurcações) — top accent bar, no side stripe */
-  .branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(232px, 1fr)); gap: 14px; margin: 20px 0; }
-  .branch {
-    --row: var(--c-infra); border-radius: 13px; padding: 15px 17px;
-    border: 1px solid color-mix(in oklab, var(--row) 18%, var(--line)); border-top: 3px solid var(--row);
-    background: color-mix(in oklab, var(--row) 4%, var(--card));
+  .note-mode-banner {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 70;
+    display: none; align-items: center; gap: 12px;
+    background: var(--c-followup); color: oklch(0.99 0.01 80);
+    padding: 11px 18px; border-radius: 12px; font-size: 13.5px; font-weight: 600;
+    box-shadow: 0 10px 34px oklch(0.4 0.05 60 / .3);
   }
-  .branch h5 { margin: 0 0 5px; font-size: 15px; display: flex; gap: 8px; align-items: center; font-weight: 650; }
-  .branch p { margin: 0; font-size: 13.5px; color: var(--ink-soft); line-height: 1.55; }
+  body.note-mode .note-mode-banner { display: flex; }
+  .note-mode-banner button { background: oklch(0.99 0.01 80 / .22); border: 0; color: inherit; font: 600 13px/1 var(--font-body); padding: 6px 11px; border-radius: 8px; cursor: pointer; }
+  .note-mode-banner button:hover { background: oklch(0.99 0.01 80 / .34); }
 
-  /* journey map */
-  .journey { display: flex; flex-direction: column; gap: 0; margin: 28px 0; }
-  .jstep { display: flex; gap: 18px; align-items: stretch; }
-  .jstep .rail { display: flex; flex-direction: column; align-items: center; width: 46px; flex: none; }
-  .jstep .bullet {
-    --row: var(--c-infra); width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
-    font-size: 19px; flex: none; z-index: 2;
-    background: color-mix(in oklab, var(--row) 16%, var(--card));
-    box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--row) 55%, transparent);
+  /* note editor popover */
+  #noteEditor {
+    position: fixed; z-index: 95; width: min(340px, calc(100vw - 28px)); display: none;
+    background: var(--card); border: 1px solid var(--line-2); border-radius: 14px;
+    box-shadow: var(--shadow-lift); padding: 14px;
   }
-  .jstep .lineseg { width: 2px; flex: 1; background: var(--line); margin: 3px 0; }
-  .jstep:last-child .lineseg { display: none; }
-  .jcard {
-    --row: var(--c-infra); flex: 1; background: var(--card);
-    border: 1px solid var(--line); border-top: 3px solid var(--row);
-    border-radius: 13px; padding: 16px 20px; margin-bottom: 18px; box-shadow: var(--shadow);
+  #noteEditor.on { display: block; animation: panelIn .18s var(--ease); }
+  #noteEditor .ne-label { font-size: 11.5px; color: var(--ink-faint); font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  #noteEditor .ne-label .tagdot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-followup); flex: none; }
+  #noteEditor textarea {
+    width: 100%; min-height: 92px; resize: vertical; border: 1px solid var(--line-2); border-radius: 10px;
+    padding: 10px 12px; font: 400 14px/1.5 var(--font-body); color: var(--ink); background: var(--bg);
   }
-  .jcard h4 { margin: 0 0 5px; font-size: 17px; font-weight: 650; }
-  .jcard .seen { font-size: 14.5px; }
-  .jcard .behind { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-2); font-size: 13.5px; color: var(--ink-soft); }
-  .jcard .behind b { color: var(--accent-strong); }
+  #noteEditor textarea:focus { outline: 2px solid color-mix(in oklab, var(--accent) 50%, transparent); outline-offset: 0; border-color: transparent; }
+  .ne-actions { display: flex; gap: 8px; margin-top: 11px; align-items: center; }
+  .ne-actions .grow { flex: 1; }
+  .ne-btn { font: 600 13px/1 var(--font-body); padding: 9px 14px; border-radius: 9px; cursor: pointer; border: 1px solid transparent; }
+  .ne-save { background: var(--accent); color: oklch(0.99 0.01 80); }
+  .ne-save:hover { background: var(--accent-strong); }
+  .ne-cancel { background: var(--bg-2); color: var(--ink-soft); border-color: var(--line-2); }
+  .ne-cancel:hover { color: var(--ink); }
+  .ne-delete { background: none; color: var(--c-stop); border: 0; font-weight: 600; cursor: pointer; padding: 9px 6px; }
+  .ne-delete:hover { text-decoration: underline; }
 
-  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 900px) {
-    nav.toc { display: none; }
-    main { padding: 28px 20px 90px; }
-    header.hero h1 { font-size: 33px; }
-    .twocol { grid-template-columns: 1fr; }
+  /* notes drawer */
+  #notesDrawer {
+    position: fixed; top: 0; right: 0; height: 100%; width: min(420px, 100vw); z-index: 80;
+    background: var(--card); border-left: 1px solid var(--line-2); box-shadow: -20px 0 60px oklch(0.4 0.04 60 / .12);
+    transform: translateX(100%); transition: transform .32s var(--ease); display: flex; flex-direction: column;
   }
+  #notesDrawer.on { transform: none; }
+  .nd-head { padding: 18px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+  .nd-head h3 { margin: 0; font-size: 18px; font-weight: 700; }
+  .nd-head .x { background: none; border: 0; font-size: 22px; line-height: 1; color: var(--ink-faint); cursor: pointer; }
+  .nd-head .x:hover { color: var(--ink); }
+  .nd-list { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; }
+  .nd-empty { color: var(--ink-faint); font-size: 14px; text-align: center; padding: 40px 20px; line-height: 1.6; }
+  .nd-group-h { font: 700 11px/1 var(--font-mono); letter-spacing: .8px; text-transform: uppercase; color: var(--ink-faint); margin: 10px 2px 2px; }
+  .nd-item { background: var(--bg-2); border: 1px solid var(--line); border-radius: 11px; padding: 12px 13px; }
+  .nd-item .ndi-loc { font-size: 11.5px; font-weight: 700; color: var(--accent-strong); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .nd-item .ndi-loc:hover { text-decoration: underline; }
+  .nd-item .ndi-text { font-size: 14px; margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .nd-item .ndi-act { display: flex; gap: 12px; margin-top: 9px; }
+  .nd-item .ndi-act button { background: none; border: 0; cursor: pointer; font: 600 12px/1 var(--font-body); color: var(--ink-faint); padding: 0; }
+  .nd-item .ndi-act button:hover { color: var(--accent-strong); }
+  .nd-item .ndi-act button.del:hover { color: var(--c-stop); }
+  .nd-foot { padding: 14px 16px; border-top: 1px solid var(--line); display: flex; gap: 9px; }
+  .nd-foot button { flex: 1; font: 600 13.5px/1 var(--font-body); padding: 11px; border-radius: 10px; cursor: pointer; border: 1px solid var(--line-2); }
+  .nd-export { background: var(--accent); color: oklch(0.99 0.01 80); border-color: transparent; }
+  .nd-export:hover { background: var(--accent-strong); }
+  .nd-clear { background: var(--card); color: var(--ink-soft); }
+  .nd-clear:hover { color: var(--c-stop); border-color: color-mix(in oklab, var(--c-stop) 40%, var(--line-2)); }
+  .scrim { position: fixed; inset: 0; background: oklch(0.3 0.02 60 / .28); z-index: 75; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
 
-  table.tbl { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  table.tbl th, table.tbl td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  table.tbl tr:last-child td { border-bottom: none; }
-  table.tbl th { color: var(--ink-faint); font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; background: var(--bg-2); font-weight: 700; }
-  table.tbl tr:hover td { background: color-mix(in oklab, var(--accent) 4%, transparent); }
-  code.k { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: var(--bg-2); padding: 1.5px 6px; border-radius: 5px; color: var(--accent-strong); border: 1px solid var(--line); }
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; translate: -50% 0; transform: translateY(14px); z-index: 99;
+    background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 11px; font-size: 13.5px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s var(--ease);
+    box-shadow: var(--shadow-lift);
+  }
+  .toast.on { opacity: 1; transform: translateY(0); }
 
-  .callout { border-radius: 12px; padding: 15px 18px; margin: 20px 0; font-size: 14.5px; border: 1px solid var(--line); color: var(--ink); }
-  .callout.warn { background: color-mix(in oklab, var(--c-followup) 12%, var(--card)); border-color: color-mix(in oklab, var(--c-followup) 32%, var(--line)); }
-  .callout.info { background: color-mix(in oklab, var(--accent) 8%, var(--card)); border-color: color-mix(in oklab, var(--accent) 24%, var(--line)); }
-  .callout.tip  { background: color-mix(in oklab, var(--c-agenda) 11%, var(--card)); border-color: color-mix(in oklab, var(--c-agenda) 30%, var(--line)); }
-  .callout b { color: var(--ink); }
+  footer { color: var(--ink-faint); font-size: 13px; border-top: 1px solid var(--line); padding-top: 24px; margin-top: 64px; line-height: 1.6; }
 
-  .analogy { background: color-mix(in oklab, var(--accent) 6%, var(--card)); border: 1px dashed color-mix(in oklab, var(--accent) 38%, var(--line)); border-radius: 13px; padding: 16px 20px; margin: 20px 0; }
-  .analogy .lbl { font-size: 12.5px; letter-spacing: .2px; text-transform: none; color: var(--accent-strong); font-weight: 700; font-style: italic; }
-
-  .grouphead { display: flex; align-items: center; gap: 11px; margin: 38px 0 8px; }
-  .grouphead .gico { font-size: 22px; }
-  .grouphead h4 { margin: 0; }
-  footer { color: var(--ink-faint); font-size: 13px; border-top: 1px solid var(--line); padding-top: 26px; margin-top: 72px; max-width: 1000px; line-height: 1.6; }
+  @media (max-width: 720px) {
+    .station { grid-template-columns: 22px 40px 1fr; gap: 0 11px; }
+    .st-chips { grid-column: 2 / -1; justify-content: flex-start; margin-top: 8px; max-width: none; }
+    .st-open { display: none; }
+    .branchwrap { grid-template-columns: 22px 1fr; }
+    .tb-crumbs { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
+  @media print {
+    .topbar, .tb-actions, #notesDrawer, .scrim, .note-mode-banner, #noteEditor, .panel-back, .usehint { display: none !important; }
+    .panel { display: block !important; page-break-before: always; }
+    #view-map { page-break-after: always; }
+  }
 </style>
 </head>
 <body>
-<div class="layout">
 
-<!-- ===================== TOC ===================== -->
-<nav class="toc">
-  <div class="brand">Guia da <span>Mariana</span></div>
-  <div class="sub">Como o sistema funciona — do zero, sem jargão</div>
-  <a href="#topo" class="lvl1">🏠 Início</a>
-  <a class="group">Camada 1</a>
-  <a href="#jornada">🧭 A jornada do lead</a>
-  <a class="group">Camada 2 — os fluxos</a>
-  <a href="#f-inbound-chatwoot">1 · Recebe mensagem</a>
-  <a href="#f-inbound-form">1b · Recebe formulário</a>
-  <a href="#f-agent">2 · O cérebro (Mariana)</a>
-  <a href="#f-chatwoot-sync">3 · Escrever no Chatwoot</a>
-  <a href="#f-calendar">4 · Agendar call</a>
-  <a href="#f-followup">5 · Follow-up automático</a>
-  <a class="group">Camada 3 — bastidores</a>
-  <a href="#f-health">🩺 Monitoramento</a>
-  <a href="#f-error">🛟 Registro de erros</a>
-  <a href="#f-test">🧪 Fluxos de teste</a>
-  <a class="group">Os dados</a>
-  <a href="#tabelas">🗄️ Tabelas do Supabase</a>
-  <a href="#glossario">📖 Glossário</a>
-</nav>
-
-<main id="topo">
-<header class="hero">
-  <div class="tag">Agência Alma · SDR conversacional</div>
-  <h1>Como a Mariana funciona 🤖💬</h1>
-  <p class="lead">
-    A <b>Mariana</b> é uma <span class="termo" data-tip="SDR = Sales Development Representative. É o profissional que faz o primeiro contato com um interessado, entende o que ele precisa e, se fizer sentido, marca uma conversa com o vendedor. A Mariana faz isso de forma automática.">SDR</span>
-    automática: ela conversa com quem chega pelo WhatsApp, Instagram ou formulário do site,
-    faz algumas perguntas pra entender o lead, e — quando o lead é o cliente certo — marca uma
-    conversa de 45&nbsp;minutos com o <b>Marco</b> (o humano). Este guia explica, em camadas,
-    o que cada peça faz e como tudo se conecta.
-  </p>
-  <div class="hint">💡 Sempre que ver uma <span class="termo" data-tip="Isso é um tooltip! Passe o mouse em qualquer palavra sublinhada assim e aparece a explicação.">palavra sublinhada</span>, passe o mouse em cima — aparece a explicação do termo.</div>
-
-  <div class="legend">
-    <div class="it"><span class="dot" style="background:var(--c-entrada)"></span> Entrada do lead</div>
-    <div class="it"><span class="dot" style="background:var(--c-quali)"></span> Qualificação</div>
-    <div class="it"><span class="dot" style="background:var(--c-agenda)"></span> Agendou (sucesso)</div>
-    <div class="it"><span class="dot" style="background:var(--c-followup)"></span> Follow-up</div>
-    <div class="it"><span class="dot" style="background:var(--c-handoff)"></span> Passa pro Marco</div>
-    <div class="it"><span class="dot" style="background:var(--c-stop)"></span> Encerra / opt-out</div>
-    <div class="it"><span class="dot" style="background:var(--c-infra)"></span> Bastidores (infra)</div>
+<header class="topbar">
+  <button class="tb-brand" data-go="mapa">Guia da <b>Mariana</b></button>
+  <nav class="tb-crumbs" id="crumbs" aria-label="trilha"></nav>
+  <div class="tb-actions">
+    <button class="tb-btn" id="annotToggle" aria-pressed="false">✏️ Anotar</button>
+    <button class="tb-btn" id="notesOpen">🗒️ Notas <span class="cnt zero" id="noteCount">0</span></button>
   </div>
 </header>
 
-<!-- ===================== CAMADA 1 — JORNADA ===================== -->
-<section id="jornada">
-  <h2 class="layer">Camada 1</h2>
-  <h3 class="big">🧭 A jornada do lead</h3>
-  <div class="tldr"><b>Em 1 frase:</b> alguém manda mensagem → a Mariana dá oi e faz 5 perguntas → dependendo das respostas, ela <b>agenda uma call</b>, <b>passa pro Marco</b>, ou <b>cuida do follow-up</b>. Tudo pelo WhatsApp/Instagram, como se fosse uma pessoa.</div>
+<main class="wrap">
 
-  <p class="muted">Abaixo está a história do ponto de vista de quem chega (o "lead"). Em cada etapa, a caixa pontilhada mostra <b style="color:var(--c-entrada)">o que acontece nos bastidores</b> — principalmente no <span class="termo" data-tip="Chatwoot é o programa de caixa de entrada que centraliza WhatsApp e Instagram num lugar só. O Marco enxerga todas as conversas por ele. A Mariana lê e responde através do Chatwoot — nunca fala direto com o WhatsApp.">Chatwoot</span>.</p>
+<!-- ===================== MAP VIEW ===================== -->
+<div id="view-map">
+  <section class="hero">
+    <div class="kicker">Agência Alma · SDR conversacional</div>
+    <h1>O mapa de como a Mariana funciona</h1>
+    <p class="lead">A <b>Mariana</b> é uma SDR automática: conversa com quem chega pelo WhatsApp, Instagram ou formulário, qualifica o lead com 5 perguntas e, quando faz sentido, agenda uma call de 45&nbsp;min com o <b>Marco</b>. Este é o mapa do sistema. Cada nó abre o detalhe por trás dele.</p>
+    <div class="usehint">
+      <span>🖱️ <b>Clique num nó</b> para abrir o detalhe</span>
+      <span>💬 <b>Passe o mouse</b> nos termos sublinhados</span>
+      <span>✏️ <b>Anotar</b> deixa observações que você exporta depois</span>
+    </div>
+    <div class="legend" id="legend">
+      <div class="it"><span class="dot" style="--row:var(--c-entrada);background:var(--c-entrada)"></span> Entrada do lead</div>
+      <div class="it"><span class="dot" style="--row:var(--c-quali);background:var(--c-quali)"></span> Qualificação</div>
+      <div class="it"><span class="dot" style="--row:var(--c-agenda);background:var(--c-agenda)"></span> Agendou (sucesso)</div>
+      <div class="it"><span class="dot" style="--row:var(--c-followup);background:var(--c-followup)"></span> Follow-up</div>
+      <div class="it"><span class="dot" style="--row:var(--c-handoff);background:var(--c-handoff)"></span> Passa pro Marco</div>
+      <div class="it"><span class="dot" style="--row:var(--c-stop);background:var(--c-stop)"></span> Encerra / opt-out</div>
+      <div class="it"><span class="dot" style="--row:var(--c-infra);background:var(--c-infra)"></span> Bastidores (infra)</div>
+    </div>
+  </section>
 
-  <div class="journey">
+  <div class="mapband-label"><span class="ix">01</span><h2>A jornada do lead, de ponta a ponta</h2><span class="rule"></span></div>
 
-    <!-- entrada -->
-    <div class="jstep">
-      <div class="rail"><div class="bullet" style="--row:var(--c-entrada)">🚪</div><div class="lineseg"></div></div>
-      <div class="jcard" style="--row:var(--c-entrada)">
-        <h4>1. O lead chega (3 portas de entrada)</h4>
-        <div class="seen">Ele pode chegar de três jeitos: mandando <b>WhatsApp</b>, mandando <b>DM no Instagram</b>, ou preenchendo o <b>formulário do site</b> (aí a Mariana é quem manda a 1ª mensagem).</div>
-        <div class="behind">🔧 <b>Bastidores:</b> a mensagem cai no <span class="termo" data-tip="A 'caixa de entrada' (inbox) do Chatwoot conectada ao número de WhatsApp ou à conta de Instagram da Alma.">inbox</span> do Chatwoot. O Chatwoot avisa o sistema (manda um <span class="termo" data-tip="Webhook = um aviso automático que um sistema dispara pra outro quando algo acontece. Aqui: 'chegou mensagem nova!'">webhook</span>) e a Mariana "acorda". No caso do formulário, é o formulário que avisa o sistema.</div>
-      </div>
+  <div class="systemmap">
+
+    <div class="station" data-go="entrada" style="--row:var(--c-entrada)" role="button" tabindex="0" data-note-label="Mapa · O lead chega">
+      <span class="st-rail"><span class="st-dot"></span></span>
+      <span class="st-emoji">🚪</span>
+      <span class="st-body"><span class="st-title">1 · O lead chega</span><span class="st-cap">3 portas: WhatsApp, Instagram ou formulário do site</span></span>
+      <span class="st-chips">
+        <button class="wf-chip" data-go="inbound-chatwoot">Recebe Mensagem</button>
+        <button class="wf-chip" data-go="inbound-form">Recebe Formulário</button>
+      </span>
     </div>
 
-    <!-- portões -->
-    <div class="jstep">
-      <div class="rail"><div class="bullet" style="--row:var(--c-infra)">🚦</div><div class="lineseg"></div></div>
-      <div class="jcard" style="--row:var(--c-infra)">
-        <h4>2. O sistema confere se deve responder</h4>
-        <div class="seen">Antes de qualquer coisa, o sistema faz 3 perguntas de segurança: <b>a Mariana está ligada?</b> · <b>esse lead já não pediu pra parar?</b> · <b>é uma conversa nova ou o Marco já estava cuidando dela?</b></div>
-        <div class="behind">🔧 <b>Bastidores:</b> são as <b>3 camadas de defesa "lead novo"</b>. Se o Marco já respondeu manualmente aquela pessoa, a Mariana fica quieta e não atropela. Isso evita o erro clássico de robô respondendo por cima de humano.</div>
-      </div>
+    <div class="station" data-go="gates" style="--row:var(--c-infra)" role="button" tabindex="0" data-note-label="Mapa · Confere se deve responder">
+      <span class="st-rail"><span class="st-dot"></span></span>
+      <span class="st-emoji">🚦</span>
+      <span class="st-body"><span class="st-title">2 · Confere se deve responder</span><span class="st-cap">As 3 camadas de defesa “lead novo”</span></span>
+      <span class="st-open">abrir ›</span>
     </div>
 
-    <!-- boas vindas -->
-    <div class="jstep">
-      <div class="rail"><div class="bullet" style="--row:var(--c-quali)">👋</div><div class="lineseg"></div></div>
-      <div class="jcard" style="--row:var(--c-quali)">
-        <h4>3. Mariana dá as boas-vindas</h4>
-        <div class="seen">"<i>Oi [nome], aqui é a Mariana da Agência Alma. Recebi sua mensagem e queria entender melhor o que você precisa…</i>" — pode vir junto um <span class="termo" data-tip="TTS = Text To Speech. A frase escrita vira um áudio com voz natural (feito pela ElevenLabs). Dá um toque humano. Só no WhatsApp.">áudio com voz</span> curtinho.</div>
-        <div class="behind">🔧 <b>Bastidores:</b> a Mariana <u>não diz que é um robô</u>. Ela se apresenta como pessoa, com tom consultivo. Se o lead perguntar "você é um bot?" <b>duas vezes</b>, ela passa pro Marco em vez de mentir.</div>
-      </div>
+    <div class="station" data-go="boasvindas" style="--row:var(--c-quali)" role="button" tabindex="0" data-note-label="Mapa · Boas-vindas">
+      <span class="st-rail"><span class="st-dot"></span></span>
+      <span class="st-emoji">👋</span>
+      <span class="st-body"><span class="st-title">3 · Mariana dá as boas-vindas</span><span class="st-cap">Se apresenta como pessoa, tom consultivo</span></span>
+      <span class="st-open">abrir ›</span>
     </div>
 
-    <!-- 5 perguntas -->
-    <div class="jstep">
-      <div class="rail"><div class="bullet" style="--row:var(--c-quali)">❓</div><div class="lineseg"></div></div>
-      <div class="jcard" style="--row:var(--c-quali)">
-        <h4>4. As 5 perguntas de qualificação</h4>
-        <div class="seen">Uma de cada vez, sem despejar tudo junto:</div>
-        <table class="tbl">
-          <tr><th>#</th><th>Pergunta</th><th>O que descobre</th></tr>
-          <tr><td>1</td><td>"Como posso te chamar?"</td><td>Nome</td></tr>
-          <tr><td>2</td><td>"O que te levou a procurar a Alma hoje?"</td><td>Objetivo / dor</td></tr>
-          <tr><td>3</td><td>"Você atua em qual área?"</td><td>Setor — <b style="color:var(--c-stop)">se não for o público-alvo, encerra</b></td></tr>
-          <tr><td>4</td><td>"Pensa em começar quando? A decisão é sua?"</td><td>Prazo + quem decide</td></tr>
-          <tr><td>5</td><td>"Tem uma faixa de investimento em mente?"</td><td>Orçamento</td></tr>
-        </table>
-        <div class="behind">🔧 <b>Bastidores:</b> cada resposta vira um <b>"fato"</b> guardado no banco (ex: setor = clínica). A Mariana lembra disso mesmo se a conversa parar e voltar dias depois. O público-alvo (<span class="termo" data-tip="ICP = Ideal Customer Profile = Perfil de Cliente Ideal. Para a Alma: clínicas, esteticistas, consultórios, empresas de bem-estar. Fora disso, a Mariana não insiste.">ICP</span>) são clínicas, esteticistas, consultórios e empresas de bem-estar.</div>
-      </div>
+    <div class="station" data-go="perguntas" style="--row:var(--c-quali)" role="button" tabindex="0" data-note-label="Mapa · As 5 perguntas">
+      <span class="st-rail"><span class="st-dot"></span></span>
+      <span class="st-emoji">❓</span>
+      <span class="st-body"><span class="st-title">4 · As 5 perguntas de qualificação</span><span class="st-cap">Nome, objetivo, setor, prazo e orçamento</span></span>
+      <span class="st-chips"><button class="wf-chip" data-go="agent">🧠 Cérebro (Mariana)</button></span>
     </div>
 
-    <!-- bifurcação -->
-    <div class="jstep">
-      <div class="rail"><div class="bullet" style="--row:var(--accent)">🔀</div><div class="lineseg"></div></div>
-      <div class="jcard" style="--row:var(--accent)">
-        <h4>5. O momento da decisão — para onde o lead vai</h4>
-        <div class="seen">Com base nas respostas, a conversa segue um destes caminhos:</div>
-        <div class="branches">
-          <div class="branch" style="--row:var(--c-agenda)">
-            <h5>✅ Agenda a call</h5>
-            <p>É o cliente certo <b>e</b> quer conversar agora → Mariana oferece 3 horários e marca a reunião de 45min com o Marco.</p>
-          </div>
-          <div class="branch" style="--row:var(--c-followup)">
-            <h5>⏳ Fica pra depois</h5>
-            <p>É o cliente certo mas o prazo é longo (ou sumiu no meio) → vira "qualificado" e entra na régua de follow-up (D+1, D+3, D+7, mensal).</p>
-          </div>
-          <div class="branch" style="--row:var(--c-handoff)">
-            <h5>🙋 Passa pro Marco</h5>
-            <p>Pediu desconto fora da alçada, mandou exame/contrato (conteúdo sensível), ou pediu "falar com humano" → o Marco assume.</p>
-          </div>
-          <div class="branch" style="--row:var(--c-stop)">
-            <h5>🚫 Encerra</h5>
-            <p>Não é o público-alvo, ou disse "parar / não quero" (<span class="termo" data-tip="Opt-out = quando a pessoa pede pra não receber mais contato. O sistema respeita imediatamente e para de mandar mensagem. Ela pode voltar quando quiser.">opt-out</span>) → Mariana encerra educadamente.</p>
-          </div>
+    <div class="station" data-go="decisao" style="--row:var(--accent)" role="button" tabindex="0" data-note-label="Mapa · O momento da decisão">
+      <span class="st-rail"><span class="st-dot"></span></span>
+      <span class="st-emoji">🔀</span>
+      <span class="st-body"><span class="st-title">5 · O momento da decisão</span><span class="st-cap">Com base nas respostas, a conversa segue 1 de 4 caminhos</span></span>
+      <span class="st-open">abrir ›</span>
+    </div>
+
+    <div class="branchwrap">
+      <div class="stub"></div>
+      <div class="branchrow">
+        <div class="branch" data-go="agenda" style="--row:var(--c-agenda)" role="button" tabindex="0" data-note-label="Mapa · Caminho: agenda a call">
+          <h5>✅ Agenda a call</h5>
+          <p>É o cliente certo e quer conversar agora. Mariana marca os 45&nbsp;min com o Marco.</p>
+          <button class="wf-chip b-chip" data-go="calendar">Agendar Call</button>
+        </div>
+        <div class="branch" data-go="followup-j" style="--row:var(--c-followup)" role="button" tabindex="0" data-note-label="Mapa · Caminho: fica pra depois">
+          <h5>⏳ Fica pra depois</h5>
+          <p>Cliente certo, mas prazo longo (ou sumiu). Entra na régua de follow-up.</p>
+          <button class="wf-chip b-chip" data-go="followup-wf">Follow-up · 15 min</button>
+        </div>
+        <div class="branch" data-go="handoff" style="--row:var(--c-handoff)" role="button" tabindex="0" data-note-label="Mapa · Caminho: passa pro Marco">
+          <h5>🙋 Passa pro Marco</h5>
+          <p>Preço fora da alçada, conteúdo sensível ou pediu humano. O Marco assume.</p>
+          <button class="wf-chip b-chip" data-go="chatwoot-sync">Escrever no Chatwoot</button>
+        </div>
+        <div class="branch" data-go="decisao" style="--row:var(--c-stop)" role="button" tabindex="0" data-note-label="Mapa · Caminho: encerra">
+          <h5>🚫 Encerra</h5>
+          <p>Não é o público-alvo, ou pediu pra parar (opt-out). Mariana encerra com educação.</p>
         </div>
       </div>
     </div>
-
-    <!-- agendamento detalhe -->
-    <div class="jstep">
-      <div class="rail"><div class="bullet" style="--row:var(--c-agenda)">📅</div><div class="lineseg"></div></div>
-      <div class="jcard" style="--row:var(--c-agenda)">
-        <h4>6. Caminho do sucesso: agendando a call</h4>
-        <div class="seen">"<i>Posso marcar uma conversa de 45min com o Marco?</i>" → mostra 3 opções de horário → o lead escolhe → recebe a confirmação com o link da reunião.</div>
-        <div class="behind">🔧 <b>Bastidores:</b> a Mariana olha a <span class="termo" data-tip="FreeBusy = consulta na agenda do Google que retorna apenas os horários ocupados/livres, sem expor o conteúdo dos compromissos.">agenda do Marco</span> no <b>Google Calendar</b>, respeita horário comercial e folgas, cria o evento com link do <b>Google Meet</b> e convida o Marco. A conversa ganha a etiqueta <b>"agendado"</b> no Chatwoot e a Mariana para de cobrar.</div>
-      </div>
-    </div>
-
-    <!-- followup detalhe -->
-    <div class="jstep">
-      <div class="rail"><div class="bullet" style="--row:var(--c-followup)">🔁</div><div class="lineseg"></div></div>
-      <div class="jcard" style="--row:var(--c-followup)">
-        <h4>7. Caminho da paciência: o follow-up</h4>
-        <div class="seen">Se o lead sumiu, a Mariana volta a procurar: <b>no dia seguinte (D+1)</b>, <b>3 dias depois</b>, <b>7 dias depois</b> (já oferecendo a opção de encerrar) e, por fim, <b>uma vez por mês</b>. Se o lead responder, a régua zera. Depois de 4 tentativas sem resposta, ela para de vez.</div>
-        <div class="behind">🔧 <b>Bastidores:</b> aqui entra a <b>janela de 24 horas</b> (veja o box abaixo). Dentro dela, a Mariana manda texto livre. Fora dela, só pode mandar um <span class="termo" data-tip="HSM = Highly Structured Message. É uma mensagem-modelo pré-aprovada pela Meta (WhatsApp) usada pra falar com alguém fora da janela de 24h. Tem que ser aprovada antes de poder usar.">modelo aprovado (HSM)</span>.</div>
-      </div>
-    </div>
-
-    <!-- handoff detalhe -->
-    <div class="jstep">
-      <div class="rail"><div class="bullet" style="--row:var(--c-handoff)">🤝</div></div>
-      <div class="jcard" style="--row:var(--c-handoff)">
-        <h4>8. Quando o Marco assume (handoff)</h4>
-        <div class="seen">Em casos delicados (preço fora da alçada, conteúdo médico/jurídico, pedido explícito por humano), a Mariana <b>recua</b> e o Marco entra.</div>
-        <div class="behind">🔧 <b>Bastidores:</b> a conversa é marcada como "humano no comando" (<span class="termo" data-tip="owner_flow = um campo no banco que diz quem está dirigindo a conversa: a IA (ai_active) ou o humano (human_daytime), entre outros estados. É o 'freio de mão' que impede a Mariana de responder quando não deve.">owner_flow</span>), recebe etiqueta no Chatwoot, é jogada pro time certo e a Mariana <b>silencia</b> dali pra frente. O Marco recebe um resuminho da conversa.</div>
-      </div>
-    </div>
-
   </div>
 
-  <!-- box janela 24h -->
-  <div class="analogy">
-    <div class="lbl">Entendendo a "janela de 24 horas" do WhatsApp</div>
-    <p style="margin:8px 0 0">Pense num <b>porteiro</b>: quando o lead te manda uma mensagem, ele <b>abre a porta por 24 horas</b>. Dentro desse tempo, a Mariana pode conversar livremente. Passou de 24h sem o lead falar nada? A porta fecha — e aí a Mariana só pode entregar um <b>"cartão padrão" pré-aprovado</b> pela Meta (o <span class="termo" data-tip="HSM = mensagem-modelo aprovada pela Meta. Ex: 'Oi {{1}}, faz tempo que não falamos...'. Os {{1}} são lacunas preenchidas na hora (nome, data, etc).">HSM</span>). É uma regra da Meta pra evitar spam — por isso a Alma precisa cadastrar e aprovar esses modelos antes.</p>
+  <div class="mapband-label"><span class="ix">02</span><h2>Os bastidores e os dados</h2><span class="rule"></span></div>
+
+  <div class="clusters">
+    <div class="cluster" style="--row:var(--c-infra)" data-note-label="Mapa · Bastidores (infra)">
+      <h3 class="cluster-title">🛠️ Bastidores</h3>
+      <p class="cluster-sub">Não falam com o lead. Vigiam, registram e testam o próprio sistema.</p>
+      <div class="cluster-links">
+        <button class="clink" data-go="health"><span class="ci">🩺</span><span>Monitoramento<small>cutuca os 7 serviços a cada 10 min</small></span></button>
+        <button class="clink" data-go="error"><span class="ci">🛟</span><span>Registro de Erros<small>a rede de segurança quando algo quebra</small></span></button>
+        <button class="clink" data-go="test"><span class="ci">🧪</span><span>Fluxos de Teste<small>provam que a rede de segurança funciona</small></span></button>
+      </div>
+    </div>
+    <div class="cluster" style="--row:var(--c-quali)" data-note-label="Mapa · Os dados">
+      <h3 class="cluster-title">🗄️ Os dados</h3>
+      <p class="cluster-sub">A memória permanente do sistema, no Supabase.</p>
+      <div class="cluster-links">
+        <button class="clink" data-go="dados"><span class="ci">🗄️</span><span>Tabelas do Supabase<small>contatos, conversas, agenda, settings…</small></span></button>
+        <button class="clink" data-go="dados"><span class="ci">🧠</span><span>A memória em 3 camadas<small>como a Mariana “lembra” do lead</small></span></button>
+      </div>
+    </div>
+    <div class="cluster" style="--row:var(--accent)" data-note-label="Mapa · Apoio">
+      <h3 class="cluster-title">📖 Apoio</h3>
+      <p class="cluster-sub">Para consultar quando bater dúvida em algum termo.</p>
+      <div class="cluster-links">
+        <button class="clink" data-go="glossario"><span class="ci">📖</span><span>Glossário rápido<small>cada sigla explicada em 1 linha</small></span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== PANELS ===================== -->
+<div id="panels">
+<!-- ===== JORNADA: ENTRADA ===== -->
+<section class="panel" id="p-entrada" data-title="O lead chega" style="--row:var(--c-entrada)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="O lead chega · cabeçalho">
+    <div class="panel-ico">🚪</div>
+    <div class="ph-text"><div class="panel-tag">Jornada · etapa 1</div><h2 class="panel-title">O lead chega</h2><div class="panel-node">3 portas de entrada</div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que o lead vê:</b> ele pode chegar de três jeitos — mandando <b>WhatsApp</b>, mandando <b>DM no Instagram</b>, ou preenchendo o <b>formulário do site</b> (e aí é a Mariana quem manda a 1ª mensagem).</div>
+    <h4>🔧 Nos bastidores</h4>
+    <p>A mensagem cai no <span class="termo" data-tip="A 'caixa de entrada' (inbox) do Chatwoot conectada ao número de WhatsApp ou à conta de Instagram da Alma.">inbox</span> do <span class="termo" data-tip="Chatwoot é o programa de caixa de entrada que centraliza WhatsApp e Instagram num lugar só. O Marco enxerga todas as conversas por ele. A Mariana lê e responde através do Chatwoot, nunca fala direto com o WhatsApp.">Chatwoot</span>. O Chatwoot avisa o sistema (manda um <span class="termo" data-tip="Webhook = um aviso automático que um sistema dispara pra outro quando algo acontece. Aqui: 'chegou mensagem nova!'">webhook</span>) e a Mariana “acorda”. No caso do formulário, é o próprio formulário que avisa o sistema.</p>
+    <div class="callout info">📌 Os dois fluxos que recebem essa entrada são o <span class="xlink" data-go="inbound-chatwoot">Recebe Mensagem</span> (WhatsApp/Instagram) e o <span class="xlink" data-go="inbound-form">Recebe Formulário</span> (site).</div>
   </div>
 </section>
 
-<!-- ===================== CAMADA 2 — FLUXOS ===================== -->
-<section>
-  <h2 class="layer">Camada 2</h2>
-  <h3 class="big">⚙️ Cada fluxo, passo a passo</h3>
-  <p class="muted">Aqui cada "fluxo" é um <span class="termo" data-tip="Workflow = um fluxo de trabalho automatizado montado no n8n. É uma sequência de passos (nós) ligados que executam uma tarefa do começo ao fim.">workflow</span> do <span class="termo" data-tip="n8n = a ferramenta onde os fluxos são montados, ligando 'caixinhas' (nós) com setas. É o motor que executa toda a automação.">n8n</span>. Os badges azuis tipo <span class="node-badge" data-tip="Exemplo de badge: passe o mouse pra ver o nome técnico do nó dentro do n8n.">Nome do nó</span> mostram o nome técnico dentro do n8n — útil se você quiser cruzar com a tela do n8n, mas pode ignorar na primeira leitura.</p>
-
-  <div class="callout info">📌 <b>Os dois pontos de partida</b> são o <b>Recebe Mensagem</b> (quando o lead escreve) e o <b>Recebe Formulário</b> (quando o lead preenche o site). Os outros fluxos (cérebro, agenda, etiquetas) são <span class="termo" data-tip="Callable = um fluxo que não roda sozinho; ele é 'chamado' por outro fluxo, como uma função. Ex: o Recebe Mensagem chama o Cérebro.">chamados</span> por eles quando precisam.</div>
-
-  <!-- ===== FLUXO 1: Inbound Chatwoot ===== -->
-  <details class="card" id="f-inbound-chatwoot" open>
-    <summary><span class="ico" style="--row:var(--c-entrada)">📥</span> 1 · Recebe Mensagem <span class="pill pill-accent">ponto de partida</span><span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="tldr"><b>O que faz:</b> é a porta principal. Toda mensagem de WhatsApp/Instagram entra por aqui. Ele decide se a Mariana deve responder, guarda tudo no banco, chama o cérebro e devolve a resposta pro lead. <span class="muted">(nó técnico: <code class="k">MARIANA_Inbound_Chatwoot</code>)</span></div>
-      <div class="flow">
-        <div class="fbox" style="--row:var(--c-entrada)"><div class="step-n">PASSO 1</div><div class="step-t">Chega o aviso do Chatwoot <span class="node-badge" data-tip="Webhook node — fica escutando avisos do Chatwoot 24h por dia.">Webhook Chatwoot</span></div><div class="step-d">O Chatwoot avisa "chegou mensagem". O sistema responde "ok, recebi" na hora <span class="node-badge" data-tip="Respond to Webhook — devolve um 200 OK imediato pro Chatwoot não ficar esperando.">Ack 200</span>, e segue trabalhando por trás.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 2</div><div class="step-t">Confere o "selo de autenticidade" <span class="node-badge" data-tip="Code node que valida o HMAC — assinatura secreta que prova que o aviso veio mesmo do Chatwoot e não de um impostor.">Valida HMAC</span></div><div class="step-d">Garante que o aviso veio mesmo do Chatwoot (segurança), via <span class="termo" data-tip="HMAC = uma assinatura digital secreta. O Chatwoot 'carimba' cada aviso; o sistema confere o carimbo antes de confiar.">HMAC</span>.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 3</div><div class="step-t">Que tipo de evento é? <span class="node-badge" data-tip="Switch node — separa por tipo: mensagem nova vs. mudança de etiqueta.">Route by Event</span></div><div class="step-d">Mensagem nova? Mudança de status? E foi o lead que escreveu (<i>incoming</i>) ou foi resposta de saída (<i>outgoing</i>)? <span class="node-badge" data-tip="Switch node — separa mensagem do lead (incoming) de mensagem enviada (outgoing).">Incoming or Outgoing?</span></div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-handoff)"><div class="step-n">RAMO PARALELO</div><div class="step-t">O Marco respondeu na mão? <span class="node-badge" data-tip="Postgres — verifica se houve resposta da IA nos últimos 120s. Se foi humano, trava a IA.">Check IA Match</span></div><div class="step-d">Se a resposta de saída <b>não</b> foi da Mariana, foi o Marco digitando → o sistema <b>trava a IA</b> nessa conversa <span class="node-badge" data-tip="Postgres UPDATE — owner_flow vira 'human_daytime'.">Flip owner_flow Human</span>. A Mariana não atropela o humano.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 4</div><div class="step-t">As 3 camadas de defesa "lead novo" <span class="node-badge" data-tip="Code + Postgres + HTTP — combina 3 checagens antes de liberar a Mariana.">Compute Gates → Final Gate Decision</span></div><div class="step-d">① conversa nova no banco? ② sem histórico humano no Chatwoot? ③ sem etiqueta de bloqueio? Se <b>qualquer uma</b> falhar, a Mariana fica quieta e registra o porquê <span class="node-badge" data-tip="Postgres INSERT em events com o motivo do bloqueio.">Log Inbound Blocked</span>.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 5</div><div class="step-t">Guarda o contato, a conversa e a mensagem <span class="node-badge" data-tip="Postgres — cria/atualiza contato e conversa, grava a mensagem do lead. Tudo numa query só (upsert).">Upsert Contact + Conv</span></div><div class="step-d">Registra quem é o lead e o que ele falou no banco de dados.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="border-left-color:var(--brand)"><div class="step-n">PASSO 6</div><div class="step-t">Chama o cérebro (a Mariana pensa) <span class="node-badge" data-tip="Execute Workflow — chama o fluxo MARIANA_Agent e espera a resposta.">Call MARIANA_Agent</span></div><div class="step-d">Manda tudo pro <a href="#f-agent" style="color:var(--brand)">fluxo 2 (o cérebro)</a> e espera a frase de resposta.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 7</div><div class="step-t">Responde o lead pelo Chatwoot <span class="node-badge" data-tip="HTTP Request — POST na API do Chatwoot que entrega a mensagem no WhatsApp/Instagram.">Send Reply via Chatwoot</span></div><div class="step-d">A resposta da Mariana sai pelo Chatwoot (que entrega no WhatsApp). Depois guarda essa resposta no banco e atualiza o horário <span class="node-badge" data-tip="Postgres — grava a mensagem da assistente e atualiza last_outbound_at.">Persist Assistant Message</span>.</div></div>
-      </div>
+<!-- ===== JORNADA: GATES ===== -->
+<section class="panel" id="p-gates" data-title="Confere se deve responder" style="--row:var(--c-infra)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Confere se deve responder · cabeçalho">
+    <div class="panel-ico">🚦</div>
+    <div class="ph-text"><div class="panel-tag">Jornada · etapa 2</div><h2 class="panel-title">Confere se deve responder</h2><div class="panel-node">As 3 camadas de defesa “lead novo”</div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que acontece:</b> antes de qualquer coisa, o sistema faz 3 perguntas de segurança — <b>a Mariana está ligada?</b> · <b>esse lead já não pediu pra parar?</b> · <b>é uma conversa nova ou o Marco já estava cuidando dela?</b></div>
+    <h4>🔧 Por que isso existe</h4>
+    <p>São as <b>3 camadas de defesa “lead novo”</b>. Se o Marco já respondeu manualmente aquela pessoa, a Mariana fica quieta e não atropela. Isso evita o erro clássico de robô respondendo por cima de humano.</p>
+    <div class="branches">
+      <div class="branch" style="--row:var(--c-infra)"><h5>① Banco</h5><p>A conversa é nova no banco (<code class="k">journey_started_at</code> vazio)?</p></div>
+      <div class="branch" style="--row:var(--c-infra)"><h5>② Chatwoot</h5><p>Não há mensagem humana de saída anterior nessa conversa?</p></div>
+      <div class="branch" style="--row:var(--c-infra)"><h5>③ Etiquetas</h5><p>Sem etiqueta de bloqueio (<code class="k">ai_disabled</code>, <code class="k">atendimento_humano</code>, <code class="k">agendado</code>)?</p></div>
     </div>
-  </details>
-
-  <!-- ===== FLUXO 1b: Inbound Form ===== -->
-  <details class="card" id="f-inbound-form">
-    <summary><span class="ico" style="--row:var(--c-entrada)">📝</span> 1b · Recebe Formulário <span class="pill pill-accent">ponto de partida</span><span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="tldr"><b>O que faz:</b> quando alguém preenche o formulário do site, este fluxo cria a conversa no Chatwoot e faz a Mariana mandar a <b>primeira</b> mensagem (proativa). É o único caso em que a Mariana puxa conversa. <span class="muted">(nó técnico: <code class="k">MARIANA_Inbound_Form</code>)</span></div>
-      <div class="flow">
-        <div class="fbox" style="--row:var(--c-entrada)"><div class="step-n">PASSO 1</div><div class="step-t">Chega o formulário <span class="node-badge" data-tip="Webhook node — recebe os dados enviados pelo formulário do site (ex: Typebot).">Webhook Form</span></div><div class="step-d">Recebe nome, telefone, e-mail, setor, objetivo. Responde "ok" na hora <span class="node-badge" data-tip="Respond to Webhook — 200 OK imediato.">Ack 200</span>.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 2</div><div class="step-t">Confere e organiza os dados <span class="node-badge" data-tip="Code node — valida que tem telefone e nome, limpa o número de telefone.">Validate + Normalize</span></div><div class="step-d">Garante que veio telefone e nome; arruma o formato do número.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 3</div><div class="step-t">Guarda o contato <span class="node-badge" data-tip="Postgres — cria ou atualiza o contato. Se o telefone já existe, reaproveita (idempotente).">Upsert Contact</span></div><div class="step-d">Se essa pessoa já existe no banco, reaproveita; senão, cria nova.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-entrada)"><div class="step-n">PASSO 4</div><div class="step-t">Cria contato e conversa no Chatwoot <span class="node-badge" data-tip="HTTP Request — cria o contato e a conversa via API do Chatwoot, pra tudo ficar centralizado lá.">Find/Create Chatwoot Contact → Create Conversation</span></div><div class="step-d">Mesmo vindo do site, a conversa nasce dentro do Chatwoot — pra ficar tudo no mesmo lugar.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 5</div><div class="step-t">Dispara a mensagem de boas-vindas <span class="node-badge" data-tip="HTTP Request — envia o modelo aprovado 'boas_vindas_inbound' pelo Chatwoot.">Send HSM Boas Vindas</span></div><div class="step-d">Como a Mariana está puxando conversa (o lead não falou antes), ela usa um <span class="termo" data-tip="HSM = modelo de mensagem aprovado pela Meta, obrigatório quando a empresa inicia a conversa.">modelo aprovado (HSM)</span> de boas-vindas. Por fim, registra o evento <span class="node-badge" data-tip="Postgres INSERT em events('form_received').">Log Form Received</span>.</div></div>
-      </div>
-    </div>
-  </details>
-
-  <!-- ===== FLUXO 2: Agent ===== -->
-  <details class="card" id="f-agent">
-    <summary><span class="ico" style="background:var(--brand)">🧠</span> 2 · O Cérebro (a Mariana pensa) <span class="pill pill-accent">chamado pelos receptores</span><span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="tldr"><b>O que faz:</b> é o cérebro de verdade. Recebe a mensagem do lead, lembra do histórico, consulta o conhecimento da Alma, e usa a <span class="termo" data-tip="LLM = Large Language Model = modelo de linguagem. É a 'IA que escreve'. Aqui é o Claude, da Anthropic.">IA Claude</span> pra decidir o que responder e quais ações tomar. <span class="muted">(nó técnico: <code class="k">MARIANA_Agent</code>)</span></div>
-      <div class="flow">
-        <div class="fbox" style="border-left-color:var(--brand)"><div class="step-n">PASSO 1</div><div class="step-t">Recebe o pedido <span class="node-badge" data-tip="Execute Workflow Trigger — entrada do callable; recebe conversa, contato, mensagem.">On Agent Call</span></div><div class="step-d">Vem do fluxo "Recebe Mensagem" com o texto do lead e quem ele é.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 2</div><div class="step-t">Carrega a memória <span class="node-badge" data-tip="Postgres — busca o resumo da conversa e os fatos já coletados (nome, setor, etc).">Load Lead Facts + Summary</span></div><div class="step-d">Relembra o que já sabe daquele lead (resumo + fatos), pra não repetir perguntas.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="border-left-color:var(--brand)"><div class="step-n">PASSO 3 (o coração)</div><div class="step-t">A IA Claude decide <span class="node-badge" data-tip="AI Agent node — o Claude Sonnet 4.6 recebe o sistema de instruções, a memória e as ferramentas.">Mariana SDR Agent</span></div><div class="step-d">O <span class="termo" data-tip="Claude = a IA da Anthropic usada como cérebro. Versão Sonnet 4.6.">Claude</span> lê tudo, segue a personalidade da Mariana e decide a resposta. Ele tem acesso a 3 ferramentas (abaixo) e à memória de conversa <span class="node-badge" data-tip="Postgres Chat Memory — guarda os últimos 25 turnos da conversa.">Postgres Chat Memory</span>.</div></div>
-        <div class="farrow">↓</div>
-        <div class="branches">
-          <div class="branch" style="--row:var(--c-agenda)"><h5>🔎 knowledge_base_alma</h5><p>Busca no <span class="termo" data-tip="RAG = Retrieval-Augmented Generation. A IA primeiro 'pesquisa' trechos relevantes de um material e depois responde com base neles, em vez de inventar.">RAG</span> os trechos sobre a Alma (serviços, FAQ, casos) pra responder dúvidas com base em fatos reais. <span class="node-badge" data-tip="Vector Store PGVector — busca por similaridade nos 43 trechos da base de conhecimento.">vectorStorePGVector</span></p></div>
-          <div class="branch" style="--row:var(--c-handoff)"><h5>🏷️ set_label_and_attr</h5><p>Marca a conversa no Chatwoot (etiquetas como "qualificado", "opt_out"). Chama o <a href="#f-chatwoot-sync" style="color:var(--brand)">fluxo 3</a>.</p></div>
-          <div class="branch" style="--row:var(--c-agenda)"><h5>📅 schedule_meeting</h5><p>Consulta a agenda ou marca a call com o Marco. Chama o <a href="#f-calendar" style="color:var(--brand)">fluxo 4</a>.</p></div>
-        </div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 4</div><div class="step-t">Devolve a resposta <span class="node-badge" data-tip="Set node — empacota o texto final e devolve pro fluxo que chamou.">Build Agent Response</span></div><div class="step-d">Manda a frase pronta de volta pro "Recebe Mensagem", que entrega ao lead. <b>O cérebro não fala direto com o WhatsApp</b> — quem entrega é sempre o receptor, via Chatwoot.</div></div>
-      </div>
-      <div class="callout tip">🧠 <b>As 3 camadas de memória:</b> a conversa recente fica em <code class="k">messages</code> (curto prazo) · o resumo do que rolou em <code class="k">conversation_summaries</code> · e os fatos estruturados (nome, setor, orçamento) em <code class="k">lead_facts</code>. Juntas, dão à Mariana a sensação de "lembrar" do lead.</div>
-    </div>
-  </details>
-
-  <!-- ===== FLUXO 3: Tool Chatwoot Sync ===== -->
-  <details class="card" id="f-chatwoot-sync">
-    <summary><span class="ico" style="--row:var(--c-handoff)">🏷️</span> 3 · Escrever no Chatwoot <span class="pill pill-accent">ferramenta</span><span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="tldr"><b>O que faz:</b> é a única "mão" que escreve coisas administrativas no Chatwoot — etiquetas, atributos e transferência de time. Centralizar isso num fluxo só evita bagunça. <span class="muted">(nó técnico: <code class="k">MARIANA_Tool_Chatwoot_Sync</code>)</span></div>
-      <div class="flow">
-        <div class="fbox" style="--row:var(--c-handoff)"><div class="step-n">PASSO 1</div><div class="step-t">Recebe o pedido <span class="node-badge" data-tip="Execute Workflow Trigger — recebe conversa + quais etiquetas adicionar/remover.">On Tool Call</span></div><div class="step-d">Ex: "adiciona a etiqueta 'qualificado' na conversa X".</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 2</div><div class="step-t">Lê as etiquetas que já existem <span class="node-badge" data-tip="HTTP Request GET — busca as etiquetas atuais da conversa no Chatwoot.">Get Current Labels</span></div><div class="step-d">Pra não apagar etiquetas antigas sem querer, primeiro lê o que já tem e <b>mescla</b> <span class="node-badge" data-tip="Code node — junta as etiquetas atuais com as novas, sem duplicar.">Merge Labels</span>.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 3</div><div class="step-t">Grava etiquetas e atributos <span class="node-badge" data-tip="HTTP Request POST/PATCH — escreve as etiquetas e os atributos personalizados de volta no Chatwoot.">Set Labels → Patch Custom Attributes</span></div><div class="step-d">Atualiza a conversa no Chatwoot (sempre pela API oficial — nunca mexendo direto no banco do Chatwoot).</div></div>
-      </div>
-    </div>
-  </details>
-
-  <!-- ===== FLUXO 4: Calendar Booker ===== -->
-  <details class="card" id="f-calendar">
-    <summary><span class="ico" style="--row:var(--c-agenda)">📅</span> 4 · Agendar Call <span class="pill pill-accent">ferramenta</span><span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="tldr"><b>O que faz:</b> conversa com o Google Calendar do Marco. Tem dois modos: <b>listar horários</b> livres, ou <b>criar</b> a reunião. <span class="muted">(nó técnico: <code class="k">MARIANA_Calendar_Booker</code>)</span></div>
-      <div class="flow">
-        <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 1</div><div class="step-t">Recebe o pedido <span class="node-badge" data-tip="Execute Workflow Trigger — recebe o modo (list_slots ou create) e os dados do lead.">On Calendar Tool Call</span></div><div class="step-d">A Mariana pede ou os horários disponíveis, ou pra criar o evento num horário escolhido. <span class="node-badge" data-tip="If node — decide entre os dois modos.">List Slots or Create Event?</span></div></div>
-        <div class="farrow">↓</div>
-        <div class="branches">
-          <div class="branch" style="--row:var(--c-followup)"><h5>🔍 Modo "listar horários"</h5><p>Olha a agenda do Marco <span class="node-badge" data-tip="Google Calendar — operação FreeBusy: retorna horários ocupados.">Get FreeBusy</span> e calcula os horários livres respeitando horário comercial, folgas e 15min de folga entre reuniões <span class="node-badge" data-tip="Code node — monta os slots livres.">Compute Available Slots</span>.</p></div>
-          <div class="branch" style="--row:var(--c-agenda)"><h5>✅ Modo "criar"</h5><p>Cria o evento de 45min com link do Meet <span class="node-badge" data-tip="Google Calendar — cria o evento e gera o Google Meet automaticamente.">Create Event</span>, registra o agendamento no banco <span class="node-badge" data-tip="Postgres — grava na tabela agendamentos.">Persist Agendamento</span> e marca o evento no histórico <span class="node-badge" data-tip="Postgres INSERT em events('appointment_scheduled').">Log Scheduled Event</span>.</p></div>
-        </div>
-      </div>
-      <div class="callout info">📅 Depois de criar, a conversa ganha a etiqueta <b>"agendado"</b>, vai pro time de Acompanhamento, e a Mariana manda a confirmação com data, hora e link (usando o modelo aprovado <code class="k">confirmacao_agendamento</code> se estiver fora da janela de 24h).</div>
-    </div>
-  </details>
-
-  <!-- ===== FLUXO 5: Followup ===== -->
-  <details class="card" id="f-followup">
-    <summary><span class="ico" style="--row:var(--c-followup)">🔁</span> 5 · Follow-up Automático <span class="pill pill-accent">relógio · a cada 15 min</span><span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="tldr"><b>O que faz:</b> a cada 15 minutos, verifica se algum lead precisa ser cutucado (D+1, D+3, D+7, mensal) e manda a mensagem certa — escolhendo entre texto livre ou modelo aprovado, dependendo da janela de 24h. <span class="muted">(nó técnico: <code class="k">MARIANA_Followup_Scheduler</code>)</span></div>
-      <div class="flow">
-        <div class="fbox" style="--row:var(--c-followup)"><div class="step-n">PASSO 1</div><div class="step-t">O relógio dispara <span class="node-badge" data-tip="Schedule Trigger — roda a cada 15 minutos (*/15 * * * *).">Every 15 minutes</span></div><div class="step-d">Não espera ninguém escrever; ele mesmo acorda de tempos em tempos.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 2</div><div class="step-t">Os interruptores estão ligados? <span class="node-badge" data-tip="Postgres — lê settings: ai_enabled_global e workflows_enabled.">Check Global Gates</span></div><div class="step-d">Confere o botão geral da Mariana e o botão específico do follow-up. Se algum estiver desligado, não faz nada <span class="node-badge" data-tip="If node — só prossegue se os dois interruptores estiverem ligados.">Should Proceed?</span>.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-followup)"><div class="step-n">PASSO 3</div><div class="step-t">Pega os follow-ups vencidos <span class="node-badge" data-tip="Postgres — seleciona follow_ups com prazo vencido, respeitando opt-out e estado da conversa. Usa trava pra não pegar o mesmo duas vezes.">Pick Eligible Follow-Ups</span></div><div class="step-d">Pega só quem está na hora de receber mensagem e que não pediu pra parar nem virou caso do Marco.</div></div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 4</div><div class="step-t">Ainda dentro das 24h? <span class="node-badge" data-tip="Code node — calcula se a última mensagem do lead foi há menos de 24h.">Compute Window 24h</span> → <span class="node-badge" data-tip="If node — decide o tipo de envio.">Dentro Janela 24h?</span></div><div class="step-d">Decide o tipo de mensagem (veja a bifurcação).</div></div>
-        <div class="farrow">↓</div>
-        <div class="branches">
-          <div class="branch" style="--row:var(--c-agenda)"><h5>💬 Dentro de 24h</h5><p>Manda <b>texto livre</b> retomando o assunto. <span class="node-badge" data-tip="HTTP Request — POST no Chatwoot com texto livre.">Send Free-Form</span></p></div>
-          <div class="branch" style="--row:var(--c-followup)"><h5>📋 Fora de 24h</h5><p>Manda um <b>modelo aprovado (HSM)</b> — o único permitido fora da janela. <span class="node-badge" data-tip="HTTP Request — POST no Chatwoot usando o template HSM do tipo do follow-up.">Send HSM Template</span></p></div>
-        </div>
-        <div class="farrow">↓</div>
-        <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 5</div><div class="step-t">Marca como enviado <span class="node-badge" data-tip="Postgres — atualiza follow_ups.status='sent' e registra o evento.">Mark Follow-Up Sent → Log Followup Sent</span></div><div class="step-d">Anota que mandou, pra não mandar de novo, e agenda o próximo da régua.</div></div>
-      </div>
-    </div>
-  </details>
+    <p class="muted">Se <b>qualquer uma</b> falhar, a Mariana não responde e registra o motivo. Veja o detalhe técnico no fluxo <span class="xlink" data-go="inbound-chatwoot">Recebe Mensagem</span>.</p>
+  </div>
 </section>
 
-<!-- ===================== CAMADA 3 — INFRA ===================== -->
-<section>
-  <h2 class="layer">Camada 3</h2>
-  <h3 class="big">🛠️ Os bastidores (infraestrutura)</h3>
-  <p class="muted">Estes fluxos não falam com o lead. Eles existem pra <b>vigiar</b>, <b>registrar problemas</b> e <b>testar</b> se o próprio sistema está saudável.</p>
-
-  <!-- Health -->
-  <details class="card" id="f-health">
-    <summary><span class="ico" style="--row:var(--c-infra)">🩺</span> Monitoramento (Health Check) <span class="pill pill-ok">relógio · a cada 10 min</span><span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="tldr"><b>O que faz:</b> a cada 10 minutos, "cutuca" os 7 serviços de que o sistema depende pra ver se estão de pé, e tira uma foto de números do banco. <span class="muted">(nó técnico: <code class="k">MARIANA_Health_Check</code>)</span></div>
-      <p><b>Por que existe:</b> pra você descobrir que algo caiu <u>antes</u> de um lead reclamar. Ele testa: Chatwoot, Meta, banco de dados (Supabase), OpenAI, Claude (Anthropic), ElevenLabs e Redis.</p>
-      <p><b>O que esperar:</b> a cada 10 min, uma nova linha do tipo <code class="k">health_check</code> aparece na tabela <code class="k">events</code>, com um resumo (quantos erros na última hora, quantas mensagens, etc).</p>
-      <p><b>O que analisar:</b> se as linhas <code class="k">health_check</code> <u>pararam</u> de aparecer, o sistema parou de rodar. Se aparecem mas o resumo mostra muitos erros, algo está degradado.</p>
-      <div class="callout warn">⚠️ <b>Nota honesta:</b> o Health Check só prova que os serviços <u>respondem</u> (estão "vivos"). Ele <b>não</b> prova que a lógica de negócio está certa — pra isso são os testes reais de cada fluxo.</div>
-    </div>
-  </details>
-
-  <!-- Error logger -->
-  <details class="card" id="f-error">
-    <summary><span class="ico" style="--row:var(--c-infra)">🛟</span> Registro de Erros (Error Logger) <span class="pill pill-alert">rede de segurança</span><span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="tldr"><b>O que faz:</b> é a rede de segurança. Quando <b>qualquer</b> fluxo quebra, este aqui é acionado automaticamente e anota o erro no banco. <span class="muted">(nó técnico: <code class="k">MARIANA_Error_Logger</code>)</span></div>
-      <p><b>Por que existe:</b> sem ele, um erro passaria despercebido. Todos os fluxos da Mariana "apontam" pra ele como destino de erro (<span class="termo" data-tip="errorWorkflow = configuração do n8n que diz 'se eu quebrar, rode este fluxo'. Todos os MARIANA_* apontam pro Error Logger.">errorWorkflow</span>).</p>
-      <p><b>O que esperar:</b> quando algo dá errado, surge uma linha <code class="k">infra_error</code> na tabela <code class="k">events</code>, dizendo qual fluxo quebrou, em qual passo e qual a mensagem de erro.</p>
-      <p><b>O que analisar:</b> revisar essas linhas periodicamente é o jeito de achar problemas silenciosos.</p>
-    </div>
-  </details>
-
-  <!-- Test -->
-  <details class="card" id="f-test">
-    <summary><span class="ico" style="--row:var(--c-infra)">🧪</span> Fluxos de Teste <span class="pill pill-muted">nunca ligados em produção</span><span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="tldr"><b>O que fazem:</b> uma dupla que testa se a "rede de segurança" (Error Logger) está mesmo funcionando — quebrando algo de propósito. <span class="muted">(nós técnicos: <code class="k">MARIANA_TEST_Failing_Workflow</code> e <code class="k">MARIANA_TEST_Trampoline</code>)</span></div>
-      <div class="twocol">
-        <div class="branch" style="--row:var(--c-stop)"><h5>💥 Failing Workflow</h5><p>Um fluxo que <b>quebra de propósito</b> (gera um erro forçado). Serve só de "cobaia".</p></div>
-        <div class="branch" style="--row:var(--c-infra)"><h5>🎯 Trampoline</h5><p>Aciona o Failing manualmente. Como o Error Logger só captura erros de fluxos chamados por outro fluxo, o Trampoline serve de "empurrão".</p></div>
-      </div>
-      <p style="margin-top:14px"><b>Por que existem:</b> pra você confiar que, se um fluxo de verdade quebrar, o erro vai ser registrado. Roda o Trampoline → o Failing quebra → tem que aparecer um <code class="k">infra_error</code> em <code class="k">events</code>. Se aparecer, a rede de segurança funciona. ✅</p>
-      <div class="callout warn">⚠️ Estes dois <b>nunca</b> ficam ligados em produção. São ferramentas de teste manual.</div>
-    </div>
-  </details>
+<!-- ===== JORNADA: BOAS-VINDAS ===== -->
+<section class="panel" id="p-boasvindas" data-title="As boas-vindas" style="--row:var(--c-quali)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="As boas-vindas · cabeçalho">
+    <div class="panel-ico">👋</div>
+    <div class="ph-text"><div class="panel-tag">Jornada · etapa 3</div><h2 class="panel-title">Mariana dá as boas-vindas</h2><div class="panel-node">primeiro contato, tom consultivo</div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que o lead vê:</b> “<i>Oi [nome], aqui é a Mariana da Agência Alma. Recebi sua mensagem e queria entender melhor o que você precisa…</i>” — pode vir junto um <span class="termo" data-tip="TTS = Text To Speech. A frase escrita vira um áudio com voz natural (feito pela ElevenLabs). Dá um toque humano. Só no WhatsApp.">áudio com voz</span> curtinho.</div>
+    <h4>🔧 Nos bastidores</h4>
+    <p>A Mariana <u>não diz que é um robô</u>. Ela se apresenta como pessoa, com tom consultivo. Se o lead perguntar “você é um bot?” <b>duas vezes</b>, ela passa pro Marco em vez de mentir — veja <span class="xlink" data-go="handoff">quando o Marco assume</span>.</p>
+  </div>
 </section>
 
-<!-- ===================== TABELAS SUPABASE ===================== -->
-<section id="tabelas">
-  <h2 class="layer">Os dados</h2>
-  <h3 class="big">🗄️ As tabelas do Supabase</h3>
-  <div class="tldr"><b>O que é:</b> o <span class="termo" data-tip="Supabase = o banco de dados na nuvem (baseado em Postgres) onde tudo é guardado: contatos, conversas, agendamentos, configurações.">Supabase</span> é a "memória permanente" do sistema. Cada tabela é uma gaveta com um tipo de informação. Abaixo, agrupadas por função, com <b>quem escreve</b> e <b>quem lê</b> cada uma.</div>
+<!-- ===== JORNADA: 5 PERGUNTAS ===== -->
+<section class="panel" id="p-perguntas" data-title="As 5 perguntas" style="--row:var(--c-quali)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="As 5 perguntas · cabeçalho">
+    <div class="panel-ico">❓</div>
+    <div class="ph-text"><div class="panel-tag">Jornada · etapa 4</div><h2 class="panel-title">As 5 perguntas de qualificação</h2><div class="panel-node">uma de cada vez, sem despejar tudo junto</div></div>
+  </div>
+  <div class="panel-body">
+    <table class="tbl">
+      <tr><th>#</th><th>Pergunta</th><th>O que descobre</th></tr>
+      <tr><td>1</td><td>“Como posso te chamar?”</td><td>Nome</td></tr>
+      <tr><td>2</td><td>“O que te levou a procurar a Alma hoje?”</td><td>Objetivo / dor</td></tr>
+      <tr><td>3</td><td>“Você atua em qual área?”</td><td>Setor — <b style="color:var(--c-stop)">se não for o público-alvo, encerra</b></td></tr>
+      <tr><td>4</td><td>“Pensa em começar quando? A decisão é sua?”</td><td>Prazo + quem decide</td></tr>
+      <tr><td>5</td><td>“Tem uma faixa de investimento em mente?”</td><td>Orçamento</td></tr>
+    </table>
+    <h4>🔧 Nos bastidores</h4>
+    <p>Cada resposta vira um <b>“fato”</b> guardado no banco (ex: setor = clínica). A Mariana lembra disso mesmo se a conversa parar e voltar dias depois. O público-alvo (<span class="termo" data-tip="ICP = Ideal Customer Profile = Perfil de Cliente Ideal. Para a Alma: clínicas, esteticistas, consultórios, empresas de bem-estar. Fora disso, a Mariana não insiste.">ICP</span>) são clínicas, esteticistas, consultórios e empresas de bem-estar.</p>
+    <div class="callout tip">🧠 Quem conduz tudo isso é o <span class="xlink" data-go="agent">Cérebro (a Mariana pensa)</span> — o fluxo que usa a IA Claude pra decidir o que perguntar e quando.</div>
+  </div>
+</section>
 
-  <!-- grupo identidade -->
-  <div class="grouphead"><span class="gico">🧍</span><h4>Identidade &amp; conversa</h4></div>
-  <table class="tbl">
-    <tr><th>Tabela</th><th>O que guarda</th><th>Como é alimentada</th><th>Como é consumida</th></tr>
-    <tr><td><code class="k">contacts</code></td><td>Quem é o lead: telefone (único), nome, e-mail, e se pediu pra não ser contatado.</td><td>Criada/atualizada quando o lead chega (Recebe Mensagem / Formulário).</td><td>Lida em quase todo fluxo pra saber com quem se está falando e se pode contatar.</td></tr>
-    <tr><td><code class="k">conversations</code></td><td>O estado de cada conversa por canal. Inclui o <span class="termo" data-tip="owner_flow = quem comanda a conversa: ai_active (Mariana), human_daytime (Marco), agendado, opt_out, etc.">owner_flow</span> (quem está no comando) e horários da última mensagem.</td><td>Criada na 1ª mensagem; atualizada a cada troca.</td><td>É o "freio de mão": antes de responder, o sistema lê o <code class="k">owner_flow</code> pra saber se a Mariana pode falar.</td></tr>
-    <tr><td><code class="k">messages</code></td><td>Cópia de cada mensagem (do lead e da Mariana), com quem mandou.</td><td>Gravada toda vez que entra ou sai mensagem.</td><td>É a <b>memória de curto prazo</b> da IA e serve pra distinguir resposta do robô x do Marco.</td></tr>
-  </table>
+<!-- ===== JORNADA: DECISÃO ===== -->
+<section class="panel" id="p-decisao" data-title="O momento da decisão" style="--row:var(--accent)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="O momento da decisão · cabeçalho">
+    <div class="panel-ico">🔀</div>
+    <div class="ph-text"><div class="panel-tag">Jornada · etapa 5</div><h2 class="panel-title">O momento da decisão</h2><div class="panel-node">para onde o lead vai</div></div>
+  </div>
+  <div class="panel-body">
+    <p>Com base nas respostas, a conversa segue um destes quatro caminhos:</p>
+    <div class="branches">
+      <div class="branch" style="--row:var(--c-agenda)"><h5>✅ Agenda a call</h5><p>É o cliente certo <b>e</b> quer conversar agora. <span class="xlink" data-go="agenda">Ver caminho ›</span></p></div>
+      <div class="branch" style="--row:var(--c-followup)"><h5>⏳ Fica pra depois</h5><p>Cliente certo, prazo longo ou sumiu. Entra na régua. <span class="xlink" data-go="followup-j">Ver caminho ›</span></p></div>
+      <div class="branch" style="--row:var(--c-handoff)"><h5>🙋 Passa pro Marco</h5><p>Preço, conteúdo sensível ou pediu humano. <span class="xlink" data-go="handoff">Ver caminho ›</span></p></div>
+      <div class="branch" style="--row:var(--c-stop)"><h5>🚫 Encerra</h5><p>Fora do público-alvo, ou disse “parar / não quero” (<span class="termo" data-tip="Opt-out = quando a pessoa pede pra não receber mais contato. O sistema respeita imediatamente e para de mandar mensagem. Ela pode voltar quando quiser.">opt-out</span>).</p></div>
+    </div>
+    <div class="callout warn">🚫 <b>Opt-out tem prioridade máxima.</b> Ao detectar “parar”, “sair”, “não quero”, “remover”, o sistema marca o contato como não-contatar, cancela todos os follow-ups pendentes, aplica a etiqueta <code class="k">opt_out</code> e responde uma confirmação curta. Daí em diante, nenhum fluxo dispara mensagem pra essa pessoa.</div>
+  </div>
+</section>
 
-  <!-- grupo comercial -->
-  <div class="grouphead"><span class="gico">💼</span><h4>Comercial (o funil)</h4></div>
-  <table class="tbl">
-    <tr><th>Tabela</th><th>O que guarda</th><th>Como é alimentada</th><th>Como é consumida</th></tr>
-    <tr><td><code class="k">leads</code></td><td>O lado comercial: origem (WhatsApp/IG/form), nota de qualificação, status (em qualificação, qualificado, agendado…).</td><td>Criada quando a qualificação começa; atualizada conforme avança.</td><td>Base pra relatórios de funil e pra decidir follow-up.</td></tr>
-    <tr><td><code class="k">agendamentos</code></td><td>As calls marcadas: data, duração, link do Meet, status (agendado/realizado/no-show) e resultado.</td><td>Escrita pelo fluxo "Agendar Call" ao criar o evento.</td><td>Consultada pra lembretes pré-call e acompanhamento pós-call.</td></tr>
-    <tr><td><code class="k">follow_ups</code></td><td>A fila de cutucadas agendadas (D+1, D+3, D+7, mensal), com prazo e status.</td><td>Criada quando um lead qualificado some; atualizada a cada envio.</td><td>O fluxo "Follow-up" lê a cada 15min pra ver quem está na hora.</td></tr>
-  </table>
+<!-- ===== JORNADA: AGENDA ===== -->
+<section class="panel" id="p-agenda" data-title="Caminho do sucesso: agendar" style="--row:var(--c-agenda)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Caminho do sucesso · cabeçalho">
+    <div class="panel-ico">📅</div>
+    <div class="ph-text"><div class="panel-tag">Jornada · caminho ✅</div><h2 class="panel-title">Agendando a call</h2><div class="panel-node">o caminho do sucesso</div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que o lead vê:</b> “<i>Posso marcar uma conversa de 45min com o Marco?</i>” → mostra 3 opções de horário → o lead escolhe → recebe a confirmação com o link da reunião.</div>
+    <h4>🔧 Nos bastidores</h4>
+    <p>A Mariana olha a <span class="termo" data-tip="FreeBusy = consulta na agenda do Google que retorna apenas os horários ocupados/livres, sem expor o conteúdo dos compromissos.">agenda do Marco</span> no <b>Google Calendar</b>, respeita horário comercial e folgas, cria o evento com link do <b>Google Meet</b> e convida o Marco. A conversa ganha a etiqueta <b>“agendado”</b> no Chatwoot e a Mariana para de cobrar.</p>
+    <div class="callout info">📅 O fluxo que faz isso é o <span class="xlink" data-go="calendar">Agendar Call</span>.</div>
+  </div>
+</section>
 
-  <!-- grupo memoria -->
-  <div class="grouphead"><span class="gico">🧠</span><h4>A memória da Mariana (3 camadas)</h4></div>
-  <p class="muted" style="margin-top:0">É o que dá à Mariana a sensação de "lembrar" do lead mesmo depois de dias parados.</p>
-  <table class="tbl">
-    <tr><th>Camada</th><th>Tabela</th><th>O que é</th><th>Como funciona</th></tr>
-    <tr><td>1 · curto prazo</td><td><code class="k">messages</code></td><td>As últimas mensagens trocadas.</td><td>A IA recebe os últimos ~25 turnos a cada resposta.</td></tr>
-    <tr><td>2 · resumo</td><td><code class="k">conversation_summaries</code></td><td>Um resumo evolutivo da conversa.</td><td>Atualizado a cada 8–10 turnos pra não estourar o tamanho do contexto.</td></tr>
-    <tr><td>3 · fatos</td><td><code class="k">lead_facts</code></td><td>Fatos estruturados: nome, setor, orçamento, prazo — cada um com um nível de confiança.</td><td>A Mariana grava conforme descobre; lê pra não repetir perguntas.</td></tr>
-  </table>
+<!-- ===== JORNADA: FOLLOW-UP ===== -->
+<section class="panel" id="p-followup-j" data-title="Caminho da paciência: follow-up" style="--row:var(--c-followup)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Caminho da paciência · cabeçalho">
+    <div class="panel-ico">🔁</div>
+    <div class="ph-text"><div class="panel-tag">Jornada · caminho ⏳</div><h2 class="panel-title">O follow-up</h2><div class="panel-node">o caminho da paciência</div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que acontece:</b> se o lead sumiu, a Mariana volta a procurar — <b>no dia seguinte (D+1)</b>, <b>3 dias depois</b>, <b>7 dias depois</b> (já oferecendo a opção de encerrar) e, por fim, <b>uma vez por mês</b>. Se o lead responder, a régua zera. Depois de 4 tentativas sem resposta, ela para de vez.</div>
+    <div class="analogy" data-note-label="Box: janela de 24 horas">
+      <div class="lbl">Entendendo a “janela de 24 horas” do WhatsApp</div>
+      <p>Pense num <b>porteiro</b>: quando o lead te manda uma mensagem, ele <b>abre a porta por 24 horas</b>. Dentro desse tempo, a Mariana conversa livremente. Passou de 24h sem o lead falar nada? A porta fecha, e aí a Mariana só pode entregar um <b>“cartão padrão” pré-aprovado</b> pela Meta (o <span class="termo" data-tip="HSM = Highly Structured Message. Mensagem-modelo aprovada pela Meta. Ex: 'Oi {{1}}, faz tempo que não falamos...'. Os {{1}} são lacunas preenchidas na hora (nome, data, etc).">HSM</span>). É uma regra da Meta pra evitar spam.</p>
+    </div>
+    <div class="callout info">🔁 Quem executa essa régua é o fluxo <span class="xlink" data-go="followup-wf">Follow-up Automático</span>, que roda a cada 15 minutos.</div>
+  </div>
+</section>
 
-  <!-- grupo conhecimento -->
-  <div class="grouphead"><span class="gico">📚</span><h4>Conhecimento &amp; enriquecimento</h4></div>
-  <table class="tbl">
-    <tr><th>Tabela</th><th>O que guarda</th><th>Como é alimentada</th><th>Como é consumida</th></tr>
-    <tr><td><code class="k">rag_knowledge_base</code></td><td>O material sobre a Alma (serviços, FAQ, casos) picado em ~43 trechos, cada um com um <span class="termo" data-tip="Embedding = a tradução de um texto em uma lista de números (um 'vetor') que captura o significado. Permite buscar por semelhança de sentido, não só por palavra exata.">embedding</span>.</td><td>Carregada uma vez (script de ingestão) a partir dos textos da Alma.</td><td>O cérebro busca aqui (via <span class="termo" data-tip="RAG = a técnica de buscar trechos relevantes e responder com base neles, evitando que a IA invente.">RAG</span>) os trechos mais parecidos com a dúvida do lead.</td></tr>
-    <tr><td><code class="k">enriquecimento</code></td><td>Dados extras do lead vindos de fontes externas (Meta Ads, Google Maps, Instagram).</td><td>Preenchida por uma busca assíncrona ("em segundo plano").</td><td>Dá mais contexto ao Marco e à Mariana sobre o lead.</td></tr>
-  </table>
-
-  <!-- grupo auditoria -->
-  <div class="grouphead"><span class="gico">⚙️</span><h4>Auditoria &amp; configuração</h4></div>
-  <table class="tbl">
-    <tr><th>Tabela</th><th>O que guarda</th><th>Como é alimentada</th><th>Como é consumida</th></tr>
-    <tr><td><code class="k">events</code></td><td>O "diário de bordo": tudo que importa vira um registro aqui (handoff, agendou, opt-out, erro, health check).</td><td>Todos os fluxos escrevem aqui nos momentos-chave.</td><td>É onde você olha pra entender o que aconteceu e quando. Auditoria e diagnóstico.</td></tr>
-    <tr><td><code class="k">assignments</code></td><td>Histórico de a quem/qual time cada conversa foi atribuída.</td><td>Escrita quando há transferência de time/responsável.</td><td>Rastreabilidade de handoffs.</td></tr>
-    <tr><td><code class="k">settings</code></td><td>O <b>painel de controle</b> do sistema (veja o destaque abaixo).</td><td>Pré-carregada com ~36 chaves; ajustada manualmente quando se quer mudar comportamento.</td><td>Lida por quase todos os fluxos no começo da execução.</td></tr>
-  </table>
-
-  <!-- destaque settings -->
-  <div class="analogy">
-    <div class="lbl">Por que a tabela <code class="k">settings</code> existe</div>
-    <p style="margin:8px 0 0">Imagine um <b>painel de botões e mostradores</b>. Em vez de mexer no código toda vez que se quer mudar uma regra (horário comercial, modelo de IA, quantas tentativas de follow-up…), tudo isso fica em chaves na <code class="k">settings</code>. Mudar o comportamento = girar um botão, sem reprogramar nada. Alguns exemplos:</p>
-    <table class="tbl" style="margin-top:12px">
-      <tr><th>Chave</th><th>O que controla (em português claro)</th></tr>
-      <tr><td><code class="k">ai_enabled_global</code></td><td>🔴 <b>O botão geral de liga/desliga da Mariana.</b> Em <code class="k">false</code>, ela para tudo. (É um <span class="termo" data-tip="Kill-switch = interruptor de emergência que desliga uma função inteira de uma vez.">kill-switch</span>.)</td></tr>
-      <tr><td><code class="k">workflows_enabled</code></td><td>Liga/desliga cada fluxo separadamente (ex: pausar só o follow-up).</td></tr>
-      <tr><td><code class="k">business_hours</code></td><td>O horário comercial do Marco (afeta agendamento e follow-up).</td></tr>
-      <tr><td><code class="k">do_not_contact_keywords</code></td><td>As palavras que disparam o opt-out ("parar", "sair", "remover"…).</td></tr>
-      <tr><td><code class="k">claude_model_id</code></td><td>Qual versão da IA Claude é o cérebro.</td></tr>
-      <tr><td><code class="k">followup_cadence</code></td><td>De quanto em quanto tempo cutucar (D+1, D+3, D+7, mensal).</td></tr>
-      <tr><td><code class="k">team_*_id</code></td><td>Os números dos times do Chatwoot (Mariana, Atendimento Humano, Acompanhamento).</td></tr>
+<!-- ===== JORNADA: HANDOFF ===== -->
+<section class="panel" id="p-handoff" data-title="Quando o Marco assume" style="--row:var(--c-handoff)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Quando o Marco assume · cabeçalho">
+    <div class="panel-ico">🤝</div>
+    <div class="ph-text"><div class="panel-tag">Jornada · caminho 🙋</div><h2 class="panel-title">Quando o Marco assume (handoff)</h2><div class="panel-node">a Mariana recua, o humano entra</div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que acontece:</b> em casos delicados (preço fora da alçada, conteúdo médico/jurídico, pedido explícito por humano), a Mariana <b>recua</b> e o Marco entra.</div>
+    <h4>🔧 Nos bastidores</h4>
+    <p>A conversa é marcada como “humano no comando” (<span class="termo" data-tip="owner_flow = um campo no banco que diz quem está dirigindo a conversa: a IA (ai_active) ou o humano (human_daytime), entre outros estados. É o 'freio de mão' que impede a Mariana de responder quando não deve.">owner_flow</span>), recebe etiqueta no Chatwoot, é jogada pro time certo e a Mariana <b>silencia</b> dali pra frente. O Marco recebe um resuminho da conversa.</p>
+    <h4>Quando o handoff dispara</h4>
+    <table class="tbl">
+      <tr><th>Gatilho</th><th>Situação</th></tr>
+      <tr><td><code class="k">qualified</code></td><td>Lead qualificado mas não quis agendar agora.</td></tr>
+      <tr><td><code class="k">escalation_price</code></td><td>Pediu desconto/condição fora da alçada da Mariana.</td></tr>
+      <tr><td><code class="k">compliance</code></td><td>Conteúdo médico/jurídico/financeiro sensível.</td></tr>
+      <tr><td><code class="k">lead_request</code></td><td>Pediu explicitamente para falar com humano.</td></tr>
     </table>
   </div>
-
-  <!-- owner_flow -->
-  <div class="callout info" style="margin-top:24px">🚦 <b>O campo <code class="k">owner_flow</code> (quem está no comando):</b> é o estado mais importante de uma conversa. Valores possíveis:
-    <b>ai_active</b> (Mariana qualificando) · <b>human_daytime</b> (Marco assumiu) · <b>handoff_marco</b> (aguardando Marco) · <b>agendado</b> (call marcada) · <b>ai_unqualified</b> (não deu certo) · <b>opt_out</b> (pediu pra parar) · <b>compliance_hold</b> (conteúdo sensível). A Mariana só responde quando está <b>ai_active</b>.</div>
+</section>
+<!-- ===== WF: INBOUND CHATWOOT ===== -->
+<section class="panel" id="p-inbound-chatwoot" data-title="Recebe Mensagem" style="--row:var(--c-entrada)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Recebe Mensagem · cabeçalho">
+    <div class="panel-ico">📥</div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ponto de partida</div><h2 class="panel-title">1 · Recebe Mensagem</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Inbound_Chatwoot</code></div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que faz:</b> é a porta principal. Toda mensagem de WhatsApp/Instagram entra por aqui. Ele decide se a Mariana deve responder, guarda tudo no banco, chama o cérebro e devolve a resposta pro lead.</div>
+    <div class="flow">
+      <div class="fbox" style="--row:var(--c-entrada)"><div class="step-n">PASSO 1</div><div class="step-t">Chega o aviso do Chatwoot <span class="node-badge" data-tip="Webhook node — fica escutando avisos do Chatwoot 24h por dia.">Webhook Chatwoot</span></div><div class="step-d">O Chatwoot avisa “chegou mensagem”. O sistema responde “ok, recebi” na hora <span class="node-badge" data-tip="Respond to Webhook — devolve um 200 OK imediato pro Chatwoot não ficar esperando.">Ack 200</span>, e segue trabalhando por trás.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 2</div><div class="step-t">Confere o “selo de autenticidade” <span class="node-badge" data-tip="Code node que valida o HMAC — assinatura secreta que prova que o aviso veio mesmo do Chatwoot e não de um impostor.">Valida HMAC</span></div><div class="step-d">Garante que o aviso veio mesmo do Chatwoot (segurança), via <span class="termo" data-tip="HMAC = uma assinatura digital secreta. O Chatwoot 'carimba' cada aviso; o sistema confere o carimbo antes de confiar.">HMAC</span>.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 3</div><div class="step-t">Que tipo de evento é? <span class="node-badge" data-tip="Switch node — separa por tipo: mensagem nova vs. mudança de etiqueta.">Route by Event</span></div><div class="step-d">Mensagem nova? Mudança de status? E foi o lead que escreveu (<i>incoming</i>) ou foi resposta de saída (<i>outgoing</i>)? <span class="node-badge" data-tip="Switch node — separa mensagem do lead (incoming) de mensagem enviada (outgoing).">Incoming or Outgoing?</span></div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-handoff)"><div class="step-n">RAMO PARALELO</div><div class="step-t">O Marco respondeu na mão? <span class="node-badge" data-tip="Postgres — verifica se houve resposta da IA nos últimos 120s. Se foi humano, trava a IA.">Check IA Match</span></div><div class="step-d">Se a resposta de saída <b>não</b> foi da Mariana, foi o Marco digitando → o sistema <b>trava a IA</b> nessa conversa <span class="node-badge" data-tip="Postgres UPDATE — owner_flow vira 'human_daytime'.">Flip owner_flow Human</span>. A Mariana não atropela o humano.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 4</div><div class="step-t">As 3 camadas de defesa “lead novo” <span class="node-badge" data-tip="Code + Postgres + HTTP — combina 3 checagens antes de liberar a Mariana.">Compute Gates → Final Gate Decision</span></div><div class="step-d">① conversa nova no banco? ② sem histórico humano no Chatwoot? ③ sem etiqueta de bloqueio? Se <b>qualquer uma</b> falhar, a Mariana fica quieta e registra o porquê <span class="node-badge" data-tip="Postgres INSERT em events com o motivo do bloqueio.">Log Inbound Blocked</span>.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 5</div><div class="step-t">Guarda o contato, a conversa e a mensagem <span class="node-badge" data-tip="Postgres — cria/atualiza contato e conversa, grava a mensagem do lead. Tudo numa query só (upsert).">Upsert Contact + Conv</span></div><div class="step-d">Registra quem é o lead e o que ele falou no banco de dados.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--accent)"><div class="step-n">PASSO 6</div><div class="step-t">Chama o cérebro (a Mariana pensa) <span class="node-badge" data-tip="Execute Workflow — chama o fluxo MARIANA_Agent e espera a resposta.">Call MARIANA_Agent</span></div><div class="step-d">Manda tudo pro <span class="xlink" data-go="agent">Cérebro</span> e espera a frase de resposta.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 7</div><div class="step-t">Responde o lead pelo Chatwoot <span class="node-badge" data-tip="HTTP Request — POST na API do Chatwoot que entrega a mensagem no WhatsApp/Instagram.">Send Reply via Chatwoot</span></div><div class="step-d">A resposta da Mariana sai pelo Chatwoot (que entrega no WhatsApp). Depois guarda essa resposta no banco e atualiza o horário <span class="node-badge" data-tip="Postgres — grava a mensagem da assistente e atualiza last_outbound_at.">Persist Assistant Message</span>.</div></div>
+    </div>
+  </div>
 </section>
 
-<!-- ===================== GLOSSÁRIO ===================== -->
-<section id="glossario">
-  <h2 class="layer">Apoio</h2>
-  <h3 class="big">📖 Glossário rápido</h3>
-  <table class="tbl">
-    <tr><th>Termo</th><th>O que é (em 1 linha)</th></tr>
-    <tr><td><b>SDR</b></td><td>Sales Development Representative — quem faz o 1º contato e qualifica o lead. É o papel da Mariana.</td></tr>
-    <tr><td><b>Lead</b></td><td>Pessoa interessada que entrou em contato.</td></tr>
-    <tr><td><b>n8n</b></td><td>Ferramenta onde os fluxos automáticos são montados (caixinhas ligadas por setas).</td></tr>
-    <tr><td><b>Workflow / fluxo</b></td><td>Uma sequência automatizada de passos que faz uma tarefa.</td></tr>
-    <tr><td><b>Node / nó</b></td><td>Cada "caixinha" de um fluxo (um passo).</td></tr>
-    <tr><td><b>Trigger / gatilho</b></td><td>O que dá a partida num fluxo (uma mensagem chegou, ou o relógio bateu).</td></tr>
-    <tr><td><b>Webhook</b></td><td>Aviso automático que um sistema dispara pra outro quando algo acontece.</td></tr>
-    <tr><td><b>Callable</b></td><td>Fluxo que é "chamado" por outro, como uma função (não roda sozinho).</td></tr>
-    <tr><td><b>Schedule / cron</b></td><td>Fluxo que roda em horários fixos (ex: a cada 15 min).</td></tr>
-    <tr><td><b>Chatwoot</b></td><td>A caixa de entrada central de WhatsApp e Instagram. O transporte das mensagens.</td></tr>
-    <tr><td><b>Inbox</b></td><td>Uma caixa de entrada do Chatwoot (ligada a um número de WhatsApp ou conta de IG).</td></tr>
-    <tr><td><b>HMAC</b></td><td>Assinatura secreta que prova que um aviso veio mesmo de quem diz ter vindo.</td></tr>
-    <tr><td><b>LLM / Claude</b></td><td>A IA que escreve as respostas. Aqui é o Claude (Anthropic).</td></tr>
-    <tr><td><b>RAG</b></td><td>Técnica de "pesquisar antes de responder" — a IA busca trechos reais e responde com base neles.</td></tr>
-    <tr><td><b>Embedding</b></td><td>Tradução de um texto em números que capturam o significado, pra buscar por semelhança.</td></tr>
-    <tr><td><b>pgvector</b></td><td>A extensão do banco que guarda esses números e faz a busca por semelhança.</td></tr>
-    <tr><td><b>TTS</b></td><td>Text To Speech — transforma texto em áudio com voz (ElevenLabs).</td></tr>
-    <tr><td><b>HSM</b></td><td>Mensagem-modelo aprovada pela Meta, obrigatória fora da janela de 24h.</td></tr>
-    <tr><td><b>Janela de 24h</b></td><td>Período após a mensagem do lead em que dá pra mandar texto livre no WhatsApp.</td></tr>
-    <tr><td><b>ICP</b></td><td>Perfil de Cliente Ideal — o tipo de cliente que a Alma quer (clínicas, estética, etc).</td></tr>
-    <tr><td><b>Handoff</b></td><td>Quando a Mariana recua e o Marco (humano) assume a conversa.</td></tr>
-    <tr><td><b>Opt-out</b></td><td>Quando o lead pede pra não receber mais contato.</td></tr>
-    <tr><td><b>owner_flow</b></td><td>O campo que diz quem comanda a conversa (IA ou humano).</td></tr>
-    <tr><td><b>FreeBusy</b></td><td>Consulta na agenda do Google que mostra só os horários ocupados/livres.</td></tr>
-    <tr><td><b>Supabase / Postgres</b></td><td>O banco de dados na nuvem onde tudo é guardado.</td></tr>
-    <tr><td><b>jsonb</b></td><td>Um tipo de campo do banco que guarda dados flexíveis (como uma ficha com vários campos).</td></tr>
-    <tr><td><b>Upsert</b></td><td>"Atualiza se existe, cria se não existe" — numa operação só.</td></tr>
-    <tr><td><b>Kill-switch</b></td><td>Interruptor de emergência que desliga uma função inteira de uma vez.</td></tr>
-    <tr><td><b>Queue mode / worker</b></td><td>Modo do n8n em que um processo separado (worker) executa as tarefas. Se ele estiver desligado, nada roda.</td></tr>
-  </table>
+<!-- ===== WF: INBOUND FORM ===== -->
+<section class="panel" id="p-inbound-form" data-title="Recebe Formulário" style="--row:var(--c-entrada)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Recebe Formulário · cabeçalho">
+    <div class="panel-ico">📝</div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ponto de partida</div><h2 class="panel-title">1b · Recebe Formulário</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Inbound_Form</code></div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que faz:</b> quando alguém preenche o formulário do site, este fluxo cria a conversa no Chatwoot e faz a Mariana mandar a <b>primeira</b> mensagem (proativa). É o único caso em que a Mariana puxa conversa.</div>
+    <div class="flow">
+      <div class="fbox" style="--row:var(--c-entrada)"><div class="step-n">PASSO 1</div><div class="step-t">Chega o formulário <span class="node-badge" data-tip="Webhook node — recebe os dados enviados pelo formulário do site (ex: Typebot).">Webhook Form</span></div><div class="step-d">Recebe nome, telefone, e-mail, setor, objetivo. Responde “ok” na hora <span class="node-badge" data-tip="Respond to Webhook — 200 OK imediato.">Ack 200</span>.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 2</div><div class="step-t">Confere e organiza os dados <span class="node-badge" data-tip="Code node — valida que tem telefone e nome, limpa o número de telefone.">Validate + Normalize</span></div><div class="step-d">Garante que veio telefone e nome; arruma o formato do número.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 3</div><div class="step-t">Guarda o contato <span class="node-badge" data-tip="Postgres — cria ou atualiza o contato. Se o telefone já existe, reaproveita (idempotente).">Upsert Contact</span></div><div class="step-d">Se essa pessoa já existe no banco, reaproveita; senão, cria nova.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-entrada)"><div class="step-n">PASSO 4</div><div class="step-t">Cria contato e conversa no Chatwoot <span class="node-badge" data-tip="HTTP Request — cria o contato e a conversa via API do Chatwoot, pra tudo ficar centralizado lá.">Find/Create Chatwoot Contact → Create Conversation</span></div><div class="step-d">Mesmo vindo do site, a conversa nasce dentro do Chatwoot — pra ficar tudo no mesmo lugar.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 5</div><div class="step-t">Dispara a mensagem de boas-vindas <span class="node-badge" data-tip="HTTP Request — envia o modelo aprovado 'boas_vindas_inbound' pelo Chatwoot.">Send HSM Boas Vindas</span></div><div class="step-d">Como a Mariana está puxando conversa, ela usa um <span class="termo" data-tip="HSM = modelo de mensagem aprovado pela Meta, obrigatório quando a empresa inicia a conversa.">modelo aprovado (HSM)</span> de boas-vindas. Por fim, registra o evento <span class="node-badge" data-tip="Postgres INSERT em events('form_received').">Log Form Received</span>.</div></div>
+    </div>
+  </div>
 </section>
+
+<!-- ===== WF: AGENT ===== -->
+<section class="panel" id="p-agent" data-title="O Cérebro (Mariana)" style="--row:var(--accent)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="O Cérebro · cabeçalho">
+    <div class="panel-ico">🧠</div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · chamado pelos receptores</div><h2 class="panel-title">2 · O Cérebro (a Mariana pensa)</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Agent</code></div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que faz:</b> é o cérebro de verdade. Recebe a mensagem do lead, lembra do histórico, consulta o conhecimento da Alma, e usa a <span class="termo" data-tip="LLM = Large Language Model = modelo de linguagem. É a 'IA que escreve'. Aqui é o Claude, da Anthropic.">IA Claude</span> pra decidir o que responder e quais ações tomar.</div>
+    <div class="flow">
+      <div class="fbox" style="--row:var(--accent)"><div class="step-n">PASSO 1</div><div class="step-t">Recebe o pedido <span class="node-badge" data-tip="Execute Workflow Trigger — entrada do callable; recebe conversa, contato, mensagem.">On Agent Call</span></div><div class="step-d">Vem do fluxo “Recebe Mensagem” com o texto do lead e quem ele é.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-quali)"><div class="step-n">PASSO 2</div><div class="step-t">Carrega a memória <span class="node-badge" data-tip="Postgres — busca o resumo da conversa e os fatos já coletados (nome, setor, etc).">Load Lead Facts + Summary</span></div><div class="step-d">Relembra o que já sabe daquele lead (resumo + fatos), pra não repetir perguntas.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--accent)"><div class="step-n">PASSO 3 (o coração)</div><div class="step-t">A IA Claude decide <span class="node-badge" data-tip="AI Agent node — o Claude Sonnet 4.6 recebe o sistema de instruções, a memória e as ferramentas.">Mariana SDR Agent</span></div><div class="step-d">O <span class="termo" data-tip="Claude = a IA da Anthropic usada como cérebro. Versão Sonnet 4.6.">Claude</span> lê tudo, segue a personalidade da Mariana e decide a resposta. Tem acesso a 3 ferramentas (abaixo) e à memória de conversa <span class="node-badge" data-tip="Postgres Chat Memory — guarda os últimos 25 turnos da conversa.">Postgres Chat Memory</span>.</div></div>
+      <div class="farrow">↓</div>
+      <div class="branches">
+        <div class="branch" style="--row:var(--c-agenda)"><h5>🔎 knowledge_base_alma</h5><p>Busca no <span class="termo" data-tip="RAG = Retrieval-Augmented Generation. A IA primeiro 'pesquisa' trechos relevantes de um material e depois responde com base neles, em vez de inventar.">RAG</span> os trechos sobre a Alma (serviços, FAQ, casos) pra responder dúvidas com base em fatos reais.</p></div>
+        <div class="branch" style="--row:var(--c-handoff)"><h5>🏷️ set_label_and_attr</h5><p>Marca a conversa no Chatwoot (etiquetas como “qualificado”, “opt_out”). Chama o <span class="xlink" data-go="chatwoot-sync">Escrever no Chatwoot</span>.</p></div>
+        <div class="branch" style="--row:var(--c-agenda)"><h5>📅 schedule_meeting</h5><p>Consulta a agenda ou marca a call com o Marco. Chama o <span class="xlink" data-go="calendar">Agendar Call</span>.</p></div>
+      </div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 4</div><div class="step-t">Devolve a resposta <span class="node-badge" data-tip="Set node — empacota o texto final e devolve pro fluxo que chamou.">Build Agent Response</span></div><div class="step-d">Manda a frase pronta de volta pro “Recebe Mensagem”, que entrega ao lead. <b>O cérebro não fala direto com o WhatsApp</b> — quem entrega é sempre o receptor, via Chatwoot.</div></div>
+    </div>
+    <div class="callout tip" data-note-label="As 3 camadas de memória">🧠 <b>As 3 camadas de memória:</b> a conversa recente fica em <code class="k">messages</code> (curto prazo) · o resumo do que rolou em <code class="k">conversation_summaries</code> · e os fatos estruturados (nome, setor, orçamento) em <code class="k">lead_facts</code>. Juntas, dão à Mariana a sensação de “lembrar” do lead. <span class="xlink" data-go="dados">Ver as tabelas ›</span></div>
+  </div>
+</section>
+
+<!-- ===== WF: CHATWOOT SYNC ===== -->
+<section class="panel" id="p-chatwoot-sync" data-title="Escrever no Chatwoot" style="--row:var(--c-handoff)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Escrever no Chatwoot · cabeçalho">
+    <div class="panel-ico">🏷️</div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ferramenta</div><h2 class="panel-title">3 · Escrever no Chatwoot</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Tool_Chatwoot_Sync</code></div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que faz:</b> é a única “mão” que escreve coisas administrativas no Chatwoot — etiquetas, atributos e transferência de time. Centralizar isso num fluxo só evita bagunça.</div>
+    <div class="flow">
+      <div class="fbox" style="--row:var(--c-handoff)"><div class="step-n">PASSO 1</div><div class="step-t">Recebe o pedido <span class="node-badge" data-tip="Execute Workflow Trigger — recebe conversa + quais etiquetas adicionar/remover.">On Tool Call</span></div><div class="step-d">Ex: “adiciona a etiqueta ‘qualificado’ na conversa X”.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 2</div><div class="step-t">Lê as etiquetas que já existem <span class="node-badge" data-tip="HTTP Request GET — busca as etiquetas atuais da conversa no Chatwoot.">Get Current Labels</span></div><div class="step-d">Pra não apagar etiquetas antigas sem querer, primeiro lê o que já tem e <b>mescla</b> <span class="node-badge" data-tip="Code node — junta as etiquetas atuais com as novas, sem duplicar.">Merge Labels</span>.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 3</div><div class="step-t">Grava etiquetas e atributos <span class="node-badge" data-tip="HTTP Request POST/PATCH — escreve as etiquetas e os atributos personalizados de volta no Chatwoot.">Set Labels → Patch Custom Attributes</span></div><div class="step-d">Atualiza a conversa no Chatwoot (sempre pela API oficial — nunca mexendo direto no banco do Chatwoot).</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== WF: CALENDAR ===== -->
+<section class="panel" id="p-calendar" data-title="Agendar Call" style="--row:var(--c-agenda)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Agendar Call · cabeçalho">
+    <div class="panel-ico">📅</div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ferramenta</div><h2 class="panel-title">4 · Agendar Call</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Calendar_Booker</code></div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que faz:</b> conversa com o Google Calendar do Marco. Tem dois modos: <b>listar horários</b> livres, ou <b>criar</b> a reunião.</div>
+    <div class="flow">
+      <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 1</div><div class="step-t">Recebe o pedido <span class="node-badge" data-tip="Execute Workflow Trigger — recebe o modo (list_slots ou create) e os dados do lead.">On Calendar Tool Call</span></div><div class="step-d">A Mariana pede ou os horários disponíveis, ou pra criar o evento num horário escolhido. <span class="node-badge" data-tip="If node — decide entre os dois modos.">List Slots or Create Event?</span></div></div>
+    </div>
+    <div class="branches">
+      <div class="branch" style="--row:var(--c-followup)"><h5>🔍 Modo “listar horários”</h5><p>Olha a agenda do Marco <span class="node-badge" data-tip="Google Calendar — operação FreeBusy: retorna horários ocupados.">Get FreeBusy</span> e calcula os horários livres respeitando horário comercial, folgas e 15min entre reuniões <span class="node-badge" data-tip="Code node — monta os slots livres.">Compute Available Slots</span>.</p></div>
+      <div class="branch" style="--row:var(--c-agenda)"><h5>✅ Modo “criar”</h5><p>Cria o evento de 45min com link do Meet <span class="node-badge" data-tip="Google Calendar — cria o evento e gera o Google Meet automaticamente.">Create Event</span>, registra na tabela <span class="node-badge" data-tip="Postgres — grava na tabela agendamentos.">Persist Agendamento</span> e marca no histórico <span class="node-badge" data-tip="Postgres INSERT em events('appointment_scheduled').">Log Scheduled Event</span>.</p></div>
+    </div>
+    <div class="callout info">📅 Depois de criar, a conversa ganha a etiqueta <b>“agendado”</b>, vai pro time de Acompanhamento, e a Mariana manda a confirmação com data, hora e link (usando o modelo aprovado <code class="k">confirmacao_agendamento</code> se estiver fora da janela de 24h).</div>
+  </div>
+</section>
+
+<!-- ===== WF: FOLLOWUP ===== -->
+<section class="panel" id="p-followup-wf" data-title="Follow-up Automático" style="--row:var(--c-followup)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Follow-up Automático · cabeçalho">
+    <div class="panel-ico">🔁</div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · relógio · a cada 15 min</div><h2 class="panel-title">5 · Follow-up Automático</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Followup_Scheduler</code></div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que faz:</b> a cada 15 minutos, verifica se algum lead precisa ser cutucado (D+1, D+3, D+7, mensal) e manda a mensagem certa, escolhendo entre texto livre ou modelo aprovado, dependendo da janela de 24h.</div>
+    <div class="flow">
+      <div class="fbox" style="--row:var(--c-followup)"><div class="step-n">PASSO 1</div><div class="step-t">O relógio dispara <span class="node-badge" data-tip="Schedule Trigger — roda a cada 15 minutos (*/15 * * * *).">Every 15 minutes</span></div><div class="step-d">Não espera ninguém escrever; ele mesmo acorda de tempos em tempos.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 2</div><div class="step-t">Os interruptores estão ligados? <span class="node-badge" data-tip="Postgres — lê settings: ai_enabled_global e workflows_enabled.">Check Global Gates</span></div><div class="step-d">Confere o botão geral da Mariana e o botão específico do follow-up. Se algum estiver desligado, não faz nada <span class="node-badge" data-tip="If node — só prossegue se os dois interruptores estiverem ligados.">Should Proceed?</span>.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-followup)"><div class="step-n">PASSO 3</div><div class="step-t">Pega os follow-ups vencidos <span class="node-badge" data-tip="Postgres — seleciona follow_ups com prazo vencido, respeitando opt-out e estado da conversa. Usa trava pra não pegar o mesmo duas vezes.">Pick Eligible Follow-Ups</span></div><div class="step-d">Pega só quem está na hora de receber mensagem e que não pediu pra parar nem virou caso do Marco.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-infra)"><div class="step-n">PASSO 4</div><div class="step-t">Ainda dentro das 24h? <span class="node-badge" data-tip="Code node — calcula se a última mensagem do lead foi há menos de 24h.">Compute Window 24h</span> → <span class="node-badge" data-tip="If node — decide o tipo de envio.">Dentro Janela 24h?</span></div><div class="step-d">Decide o tipo de mensagem (veja a bifurcação).</div></div>
+      <div class="farrow">↓</div>
+      <div class="branches">
+        <div class="branch" style="--row:var(--c-agenda)"><h5>💬 Dentro de 24h</h5><p>Manda <b>texto livre</b> retomando o assunto. <span class="node-badge" data-tip="HTTP Request — POST no Chatwoot com texto livre.">Send Free-Form</span></p></div>
+        <div class="branch" style="--row:var(--c-followup)"><h5>📋 Fora de 24h</h5><p>Manda um <b>modelo aprovado (HSM)</b> — o único permitido fora da janela. <span class="node-badge" data-tip="HTTP Request — POST no Chatwoot usando o template HSM do tipo do follow-up.">Send HSM Template</span></p></div>
+      </div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">PASSO 5</div><div class="step-t">Marca como enviado <span class="node-badge" data-tip="Postgres — atualiza follow_ups.status='sent' e registra o evento.">Mark Follow-Up Sent → Log Followup Sent</span></div><div class="step-d">Anota que mandou, pra não mandar de novo, e agenda o próximo da régua.</div></div>
+    </div>
+  </div>
+</section>
+<!-- ===== INFRA: HEALTH ===== -->
+<section class="panel" id="p-health" data-title="Monitoramento" style="--row:var(--c-infra)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Monitoramento · cabeçalho">
+    <div class="panel-ico">🩺</div>
+    <div class="ph-text"><div class="panel-tag">Bastidores · relógio · a cada 10 min</div><h2 class="panel-title">Monitoramento (Health Check)</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Health_Check</code></div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que faz:</b> a cada 10 minutos, “cutuca” os 7 serviços de que o sistema depende pra ver se estão de pé, e tira uma foto de números do banco.</div>
+    <p><b>Por que existe:</b> pra você descobrir que algo caiu <u>antes</u> de um lead reclamar. Ele testa: Chatwoot, Meta, banco de dados (Supabase), OpenAI, Claude (Anthropic), ElevenLabs e Redis.</p>
+    <p><b>O que esperar:</b> a cada 10 min, uma nova linha do tipo <code class="k">health_check</code> aparece na tabela <code class="k">events</code>, com um resumo (quantos erros na última hora, quantas mensagens, etc).</p>
+    <p><b>O que analisar:</b> se as linhas <code class="k">health_check</code> <u>pararam</u> de aparecer, o sistema parou de rodar. Se aparecem mas o resumo mostra muitos erros, algo está degradado.</p>
+    <div class="callout warn">⚠️ <b>Nota honesta:</b> o Health Check só prova que os serviços <u>respondem</u> (estão “vivos”). Ele <b>não</b> prova que a lógica de negócio está certa — pra isso são os testes reais de cada fluxo.</div>
+  </div>
+</section>
+
+<!-- ===== INFRA: ERROR ===== -->
+<section class="panel" id="p-error" data-title="Registro de Erros" style="--row:var(--c-infra)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Registro de Erros · cabeçalho">
+    <div class="panel-ico">🛟</div>
+    <div class="ph-text"><div class="panel-tag">Bastidores · rede de segurança</div><h2 class="panel-title">Registro de Erros (Error Logger)</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Error_Logger</code></div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que faz:</b> é a rede de segurança. Quando <b>qualquer</b> fluxo quebra, este aqui é acionado automaticamente e anota o erro no banco.</div>
+    <p><b>Por que existe:</b> sem ele, um erro passaria despercebido. Todos os fluxos da Mariana “apontam” pra ele como destino de erro (<span class="termo" data-tip="errorWorkflow = configuração do n8n que diz 'se eu quebrar, rode este fluxo'. Todos os MARIANA_* apontam pro Error Logger.">errorWorkflow</span>).</p>
+    <p><b>O que esperar:</b> quando algo dá errado, surge uma linha <code class="k">infra_error</code> na tabela <code class="k">events</code>, dizendo qual fluxo quebrou, em qual passo e qual a mensagem de erro.</p>
+    <p><b>O que analisar:</b> revisar essas linhas periodicamente é o jeito de achar problemas silenciosos.</p>
+  </div>
+</section>
+
+<!-- ===== INFRA: TEST ===== -->
+<section class="panel" id="p-test" data-title="Fluxos de Teste" style="--row:var(--c-infra)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Fluxos de Teste · cabeçalho">
+    <div class="panel-ico">🧪</div>
+    <div class="ph-text"><div class="panel-tag">Bastidores · nunca ligados em produção</div><h2 class="panel-title">Fluxos de Teste</h2><div class="panel-node">nós: <code class="k">MARIANA_TEST_Failing_Workflow</code> · <code class="k">MARIANA_TEST_Trampoline</code></div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que fazem:</b> uma dupla que testa se a “rede de segurança” (Error Logger) está mesmo funcionando — quebrando algo de propósito.</div>
+    <div class="branches">
+      <div class="branch" style="--row:var(--c-stop)"><h5>💥 Failing Workflow</h5><p>Um fluxo que <b>quebra de propósito</b> (gera um erro forçado). Serve só de “cobaia”.</p></div>
+      <div class="branch" style="--row:var(--c-infra)"><h5>🎯 Trampoline</h5><p>Aciona o Failing manualmente. Como o Error Logger só captura erros de fluxos chamados por outro fluxo, o Trampoline serve de “empurrão”.</p></div>
+    </div>
+    <p><b>Por que existem:</b> pra você confiar que, se um fluxo de verdade quebrar, o erro vai ser registrado. Roda o Trampoline → o Failing quebra → tem que aparecer um <code class="k">infra_error</code> em <code class="k">events</code>. Se aparecer, a rede de segurança funciona. ✅</p>
+    <div class="callout warn">⚠️ Estes dois <b>nunca</b> ficam ligados em produção. São ferramentas de teste manual.</div>
+  </div>
+</section>
+
+<!-- ===== DADOS ===== -->
+<section class="panel" id="p-dados" data-title="As tabelas do Supabase" style="--row:var(--c-quali)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Tabelas do Supabase · cabeçalho">
+    <div class="panel-ico">🗄️</div>
+    <div class="ph-text"><div class="panel-tag">Os dados</div><h2 class="panel-title">As tabelas do Supabase</h2><div class="panel-node">a memória permanente do sistema</div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>O que é:</b> o <span class="termo" data-tip="Supabase = o banco de dados na nuvem (baseado em Postgres) onde tudo é guardado: contatos, conversas, agendamentos, configurações.">Supabase</span> é a “memória permanente” do sistema. Cada tabela é uma gaveta com um tipo de informação. Abaixo, agrupadas por função, com <b>quem escreve</b> e <b>quem lê</b> cada uma.</div>
+
+    <div class="grouphead"><span class="gico">🧍</span><h4>Identidade &amp; conversa</h4></div>
+    <table class="tbl">
+      <tr><th>Tabela</th><th>O que guarda</th><th>Como é alimentada</th><th>Como é consumida</th></tr>
+      <tr><td><code class="k">contacts</code></td><td>Quem é o lead: telefone (único), nome, e-mail, e se pediu pra não ser contatado.</td><td>Criada/atualizada quando o lead chega.</td><td>Lida em quase todo fluxo pra saber com quem se está falando e se pode contatar.</td></tr>
+      <tr><td><code class="k">conversations</code></td><td>O estado de cada conversa por canal. Inclui o <span class="termo" data-tip="owner_flow = quem comanda a conversa: ai_active (Mariana), human_daytime (Marco), agendado, opt_out, etc.">owner_flow</span> (quem comanda) e horários da última mensagem.</td><td>Criada na 1ª mensagem; atualizada a cada troca.</td><td>É o “freio de mão”: antes de responder, o sistema lê o <code class="k">owner_flow</code>.</td></tr>
+      <tr><td><code class="k">messages</code></td><td>Cópia de cada mensagem (do lead e da Mariana), com quem mandou.</td><td>Gravada toda vez que entra ou sai mensagem.</td><td>É a <b>memória de curto prazo</b> da IA e separa resposta do robô x do Marco.</td></tr>
+    </table>
+
+    <div class="grouphead"><span class="gico">💼</span><h4>Comercial (o funil)</h4></div>
+    <table class="tbl">
+      <tr><th>Tabela</th><th>O que guarda</th><th>Como é alimentada</th><th>Como é consumida</th></tr>
+      <tr><td><code class="k">leads</code></td><td>O lado comercial: origem, nota de qualificação, status.</td><td>Criada quando a qualificação começa; atualizada conforme avança.</td><td>Base pra relatórios de funil e pra decidir follow-up.</td></tr>
+      <tr><td><code class="k">agendamentos</code></td><td>As calls marcadas: data, duração, link do Meet, status e resultado.</td><td>Escrita pelo <span class="xlink" data-go="calendar">Agendar Call</span> ao criar o evento.</td><td>Consultada pra lembretes pré-call e acompanhamento pós-call.</td></tr>
+      <tr><td><code class="k">follow_ups</code></td><td>A fila de cutucadas agendadas (D+1, D+3, D+7, mensal), com prazo e status.</td><td>Criada quando um lead qualificado some.</td><td>O <span class="xlink" data-go="followup-wf">Follow-up</span> lê a cada 15min pra ver quem está na hora.</td></tr>
+    </table>
+
+    <div class="grouphead"><span class="gico">🧠</span><h4>A memória da Mariana (3 camadas)</h4></div>
+    <p class="muted" style="margin-top:0">É o que dá à Mariana a sensação de “lembrar” do lead mesmo depois de dias parados.</p>
+    <table class="tbl">
+      <tr><th>Camada</th><th>Tabela</th><th>O que é</th><th>Como funciona</th></tr>
+      <tr><td>1 · curto prazo</td><td><code class="k">messages</code></td><td>As últimas mensagens trocadas.</td><td>A IA recebe os últimos ~25 turnos a cada resposta.</td></tr>
+      <tr><td>2 · resumo</td><td><code class="k">conversation_summaries</code></td><td>Um resumo evolutivo da conversa.</td><td>Atualizado a cada 8–10 turnos pra não estourar o contexto.</td></tr>
+      <tr><td>3 · fatos</td><td><code class="k">lead_facts</code></td><td>Fatos estruturados: nome, setor, orçamento, prazo.</td><td>A Mariana grava conforme descobre; lê pra não repetir perguntas.</td></tr>
+    </table>
+
+    <div class="grouphead"><span class="gico">📚</span><h4>Conhecimento &amp; enriquecimento</h4></div>
+    <table class="tbl">
+      <tr><th>Tabela</th><th>O que guarda</th><th>Como é alimentada</th><th>Como é consumida</th></tr>
+      <tr><td><code class="k">rag_knowledge_base</code></td><td>O material sobre a Alma picado em ~43 trechos, cada um com um <span class="termo" data-tip="Embedding = a tradução de um texto em uma lista de números (um 'vetor') que captura o significado. Permite buscar por semelhança de sentido, não só por palavra exata.">embedding</span>.</td><td>Carregada uma vez (script de ingestão).</td><td>O cérebro busca aqui (via <span class="termo" data-tip="RAG = a técnica de buscar trechos relevantes e responder com base neles, evitando que a IA invente.">RAG</span>) os trechos mais parecidos com a dúvida.</td></tr>
+      <tr><td><code class="k">enriquecimento</code></td><td>Dados extras do lead vindos de fontes externas (Meta Ads, Google Maps, Instagram).</td><td>Preenchida por uma busca assíncrona.</td><td>Dá mais contexto ao Marco e à Mariana.</td></tr>
+    </table>
+
+    <div class="grouphead"><span class="gico">⚙️</span><h4>Auditoria &amp; configuração</h4></div>
+    <table class="tbl">
+      <tr><th>Tabela</th><th>O que guarda</th><th>Como é alimentada</th><th>Como é consumida</th></tr>
+      <tr><td><code class="k">events</code></td><td>O “diário de bordo”: tudo que importa vira registro (handoff, agendou, opt-out, erro, health check).</td><td>Todos os fluxos escrevem nos momentos-chave.</td><td>É onde você olha pra entender o que aconteceu e quando.</td></tr>
+      <tr><td><code class="k">assignments</code></td><td>Histórico de a quem/qual time cada conversa foi atribuída.</td><td>Escrita quando há transferência de time.</td><td>Rastreabilidade de handoffs.</td></tr>
+      <tr><td><code class="k">settings</code></td><td>O <b>painel de controle</b> do sistema (veja abaixo).</td><td>Pré-carregada com ~36 chaves; ajustada manualmente.</td><td>Lida por quase todos os fluxos no começo da execução.</td></tr>
+    </table>
+
+    <div class="analogy" data-note-label="Box: por que settings existe">
+      <div class="lbl">Por que a tabela settings existe</div>
+      <p>Imagine um <b>painel de botões e mostradores</b>. Em vez de mexer no código toda vez que se quer mudar uma regra (horário comercial, modelo de IA, tentativas de follow-up…), tudo isso fica em chaves na <code class="k">settings</code>. Mudar o comportamento = girar um botão, sem reprogramar nada.</p>
+      <table class="tbl" style="margin-top:12px">
+        <tr><th>Chave</th><th>O que controla</th></tr>
+        <tr><td><code class="k">ai_enabled_global</code></td><td>🔴 <b>O botão geral de liga/desliga da Mariana.</b> Em <code class="k">false</code>, ela para tudo. (Um <span class="termo" data-tip="Kill-switch = interruptor de emergência que desliga uma função inteira de uma vez.">kill-switch</span>.)</td></tr>
+        <tr><td><code class="k">workflows_enabled</code></td><td>Liga/desliga cada fluxo separadamente (ex: pausar só o follow-up).</td></tr>
+        <tr><td><code class="k">business_hours</code></td><td>O horário comercial do Marco (afeta agendamento e follow-up).</td></tr>
+        <tr><td><code class="k">do_not_contact_keywords</code></td><td>As palavras que disparam o opt-out (“parar”, “sair”, “remover”…).</td></tr>
+        <tr><td><code class="k">claude_model_id</code></td><td>Qual versão da IA Claude é o cérebro.</td></tr>
+        <tr><td><code class="k">followup_cadence</code></td><td>De quanto em quanto tempo cutucar (D+1, D+3, D+7, mensal).</td></tr>
+        <tr><td><code class="k">team_*_id</code></td><td>Os números dos times do Chatwoot.</td></tr>
+      </table>
+    </div>
+
+    <div class="callout info" data-note-label="Box: owner_flow">🚦 <b>O campo <code class="k">owner_flow</code> (quem está no comando):</b> é o estado mais importante de uma conversa. Valores: <b>ai_active</b> (Mariana qualificando) · <b>human_daytime</b> (Marco assumiu) · <b>handoff_marco</b> (aguardando Marco) · <b>agendado</b> (call marcada) · <b>ai_unqualified</b> (não deu certo) · <b>opt_out</b> (pediu pra parar) · <b>compliance_hold</b> (conteúdo sensível). A Mariana só responde quando está <b>ai_active</b>.</div>
+  </div>
+</section>
+
+<!-- ===== GLOSSÁRIO ===== -->
+<section class="panel" id="p-glossario" data-title="Glossário rápido" style="--row:var(--accent)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Glossário · cabeçalho">
+    <div class="panel-ico">📖</div>
+    <div class="ph-text"><div class="panel-tag">Apoio</div><h2 class="panel-title">Glossário rápido</h2><div class="panel-node">cada termo em 1 linha</div></div>
+  </div>
+  <div class="panel-body">
+    <table class="tbl">
+      <tr><th>Termo</th><th>O que é (em 1 linha)</th></tr>
+      <tr><td><b>SDR</b></td><td>Sales Development Representative — quem faz o 1º contato e qualifica o lead. É o papel da Mariana.</td></tr>
+      <tr><td><b>Lead</b></td><td>Pessoa interessada que entrou em contato.</td></tr>
+      <tr><td><b>n8n</b></td><td>Ferramenta onde os fluxos automáticos são montados (caixinhas ligadas por setas).</td></tr>
+      <tr><td><b>Workflow / fluxo</b></td><td>Uma sequência automatizada de passos que faz uma tarefa.</td></tr>
+      <tr><td><b>Node / nó</b></td><td>Cada “caixinha” de um fluxo (um passo).</td></tr>
+      <tr><td><b>Trigger / gatilho</b></td><td>O que dá a partida num fluxo (uma mensagem chegou, ou o relógio bateu).</td></tr>
+      <tr><td><b>Webhook</b></td><td>Aviso automático que um sistema dispara pra outro quando algo acontece.</td></tr>
+      <tr><td><b>Callable</b></td><td>Fluxo que é “chamado” por outro, como uma função (não roda sozinho).</td></tr>
+      <tr><td><b>Schedule / cron</b></td><td>Fluxo que roda em horários fixos (ex: a cada 15 min).</td></tr>
+      <tr><td><b>Chatwoot</b></td><td>A caixa de entrada central de WhatsApp e Instagram. O transporte das mensagens.</td></tr>
+      <tr><td><b>Inbox</b></td><td>Uma caixa de entrada do Chatwoot (ligada a um número de WhatsApp ou conta de IG).</td></tr>
+      <tr><td><b>HMAC</b></td><td>Assinatura secreta que prova que um aviso veio mesmo de quem diz ter vindo.</td></tr>
+      <tr><td><b>LLM / Claude</b></td><td>A IA que escreve as respostas. Aqui é o Claude (Anthropic).</td></tr>
+      <tr><td><b>RAG</b></td><td>Técnica de “pesquisar antes de responder” — a IA busca trechos reais e responde com base neles.</td></tr>
+      <tr><td><b>Embedding</b></td><td>Tradução de um texto em números que capturam o significado, pra buscar por semelhança.</td></tr>
+      <tr><td><b>pgvector</b></td><td>A extensão do banco que guarda esses números e faz a busca por semelhança.</td></tr>
+      <tr><td><b>TTS</b></td><td>Text To Speech — transforma texto em áudio com voz (ElevenLabs).</td></tr>
+      <tr><td><b>HSM</b></td><td>Mensagem-modelo aprovada pela Meta, obrigatória fora da janela de 24h.</td></tr>
+      <tr><td><b>Janela de 24h</b></td><td>Período após a mensagem do lead em que dá pra mandar texto livre no WhatsApp.</td></tr>
+      <tr><td><b>ICP</b></td><td>Perfil de Cliente Ideal — o tipo de cliente que a Alma quer (clínicas, estética, etc).</td></tr>
+      <tr><td><b>Handoff</b></td><td>Quando a Mariana recua e o Marco (humano) assume a conversa.</td></tr>
+      <tr><td><b>Opt-out</b></td><td>Quando o lead pede pra não receber mais contato.</td></tr>
+      <tr><td><b>owner_flow</b></td><td>O campo que diz quem comanda a conversa (IA ou humano).</td></tr>
+      <tr><td><b>FreeBusy</b></td><td>Consulta na agenda do Google que mostra só os horários ocupados/livres.</td></tr>
+      <tr><td><b>Supabase / Postgres</b></td><td>O banco de dados na nuvem onde tudo é guardado.</td></tr>
+      <tr><td><b>Upsert</b></td><td>“Atualiza se existe, cria se não existe” — numa operação só.</td></tr>
+      <tr><td><b>Kill-switch</b></td><td>Interruptor de emergência que desliga uma função inteira de uma vez.</td></tr>
+    </table>
+  </div>
+</section>
+<!-- PANELS_END -->
+</div>
 
 <footer>
-  Guia conceitual do sistema Mariana · Agência Alma · documento didático, atemporal (não reflete IDs nem estado de implantação). Passe o mouse nos termos sublinhados para as definições.
+  Guia conceitual do sistema Mariana · Agência Alma. Documento didático e atemporal (não reflete IDs nem estado de implantação). Suas notas ficam salvas só neste navegador.
 </footer>
 
 </main>
+
+<!-- floating bits -->
+<div id="tt" role="tooltip"></div>
+<div class="note-mode-banner">✏️ Modo anotação ativo — clique num bloco pra deixar uma nota <button id="annotDone">Concluir</button></div>
+<div id="noteEditor">
+  <div class="ne-label"><span class="tagdot"></span><span id="neLoc">Nota</span></div>
+  <textarea id="neText" placeholder="Escreva sua observação ou pedido de ajuste…"></textarea>
+  <div class="ne-actions">
+    <button class="ne-btn ne-save" id="neSave">Salvar</button>
+    <button class="ne-btn ne-cancel" id="neCancel">Cancelar</button>
+    <span class="grow"></span>
+    <button class="ne-delete" id="neDelete" hidden>Excluir</button>
+  </div>
 </div>
+<div class="scrim" id="scrim"></div>
+<aside id="notesDrawer" aria-label="Notas">
+  <div class="nd-head"><h3>Suas notas</h3><button class="x" id="ndClose" aria-label="fechar">×</button></div>
+  <div class="nd-list" id="ndList"></div>
+  <div class="nd-foot">
+    <button class="nd-export" id="ndExport">⬇ Exportar Markdown</button>
+    <button class="nd-clear" id="ndClear">Limpar</button>
+  </div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+  const $  = (s, r=document) => r.querySelector(s);
+  const $$ = (s, r=document) => Array.prototype.slice.call(r.querySelectorAll(s));
+
+  /* ============ ROUTER (map <-> panels) ============ */
+  const mapView = document.getElementById('view-map');
+  const panels  = $$('.panel');
+  const panelById = {};
+  panels.forEach(p => { panelById[p.id] = p; });
+  const crumbs = document.getElementById('crumbs');
+
+  function escapeHtml(s){ return (s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function cssEsc(s){ return (window.CSS && CSS.escape) ? CSS.escape(s) : String(s).replace(/"/g,'\\"'); }
+
+  function setCrumbs(panel){
+    if(!panel){ crumbs.innerHTML = '<span class="here">Mapa do sistema</span>'; return; }
+    crumbs.innerHTML = '<span data-go="mapa" style="cursor:pointer">Mapa</span><span class="sep">›</span><span class="here">'
+      + escapeHtml(panel.getAttribute('data-title')||'') + '</span>';
+  }
+  function showMap(){
+    panels.forEach(p => p.classList.remove('active'));
+    mapView.hidden = false;
+    setCrumbs(null);
+    renderPins(mapView);
+    window.scrollTo(0,0);
+  }
+  function showPanel(id){
+    const panel = panelById[id];
+    if(!panel){ showMap(); return; }
+    mapView.hidden = true;
+    panels.forEach(p => p.classList.toggle('active', p === panel));
+    setCrumbs(panel);
+    renderPins(panel);
+    window.scrollTo(0,0);
+    const h = panel.querySelector('.panel-title');
+    if(h){ h.setAttribute('tabindex','-1'); h.focus({preventScroll:true}); }
+  }
+  function go(slug){
+    hideTip(); closeEditor();
+    if(!slug || slug === 'mapa' || slug === 'map'){ location.hash = ''; }
+    else { location.hash = 'p/' + slug; }
+  }
+  function route(){
+    hideTip(); closeEditor();
+    const h = location.hash.replace(/^#/,'');
+    const m = h.match(/^p\/(.+)$/);
+    if(m){ showPanel('p-' + m[1]); } else { showMap(); }
+  }
+  window.addEventListener('hashchange', route);
+
+  /* navigation clicks (suppressed while annotating) */
+  document.addEventListener('click', e => {
+    if(document.body.classList.contains('note-mode')) return;
+    const g = e.target.closest('[data-go]');
+    if(g){ e.preventDefault(); go(g.getAttribute('data-go')); }
+  });
+  document.addEventListener('keydown', e => {
+    if(e.key === 'Escape'){ closeEditor(); closeDrawer(); if(document.body.classList.contains('note-mode')) toggleNoteMode(false); return; }
+    if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-go][role="button"]') && !document.body.classList.contains('note-mode')){
+      e.preventDefault(); go(e.target.getAttribute('data-go'));
+    }
+  });
+
+  /* ============ FLOATING TOOLTIP ============ */
+  const tt = document.getElementById('tt');
+  let ttTarget = null;
+  function showTip(t){
+    const txt = t.getAttribute('data-tip'); if(!txt) return;
+    tt.textContent = txt; tt.classList.add('on'); ttTarget = t; positionTip();
+  }
+  function positionTip(){
+    if(!ttTarget) return;
+    const r = ttTarget.getBoundingClientRect();
+    const tr = tt.getBoundingClientRect();
+    const pad = 10;
+    let left = r.left + r.width/2 - tr.width/2;
+    left = Math.max(pad, Math.min(left, window.innerWidth - tr.width - pad));
+    let top = r.top - tr.height - 11, below = false;
+    if(top < pad){ top = r.bottom + 11; below = true; }
+    tt.classList.toggle('below', below);
+    tt.style.left = left + 'px';
+    tt.style.top  = top + 'px';
+    tt.style.setProperty('--ax', (r.left + r.width/2 - left) + 'px');
+  }
+  function hideTip(){ tt.classList.remove('on'); ttTarget = null; }
+  document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if(t) showTip(t); });
+  document.addEventListener('mouseout',  e => { const t = e.target.closest('[data-tip]'); if(t && (!e.relatedTarget || !t.contains(e.relatedTarget))) hideTip(); });
+  document.addEventListener('focusin',  e => { const t = e.target.closest && e.target.closest('[data-tip]'); if(t) showTip(t); });
+  document.addEventListener('focusout', hideTip);
+  window.addEventListener('scroll', () => { if(ttTarget) positionTip(); }, true);
+  window.addEventListener('resize', () => { if(ttTarget) positionTip(); });
+
+  /* ============ NOTES — anchors ============ */
+  function slug(s){
+    return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
+      .replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'').slice(0,46) || 'bloco';
+  }
+  function labelFor(el){
+    if(el.dataset.noteLabel) return el.dataset.noteLabel;
+    const h = el.querySelector('.st-title, .panel-title, h5, h4, .step-t, .lbl, .cluster-title');
+    if(h) return h.textContent.trim().replace(/\s+/g,' ').slice(0,70);
+    return (el.textContent||'').trim().replace(/\s+/g,' ').slice(0,56);
+  }
+  /* tables are excluded on purpose: a <button> pin can't live inside <table> */
+  const ANNOT_SEL = '.station, .branch, .cluster, .panel-head, .fbox, .callout, .analogy, .tldr, .grouphead';
+  function initAnchors(){
+    const seen = {};
+    $$(ANNOT_SEL).forEach(el => {
+      if(el.dataset.noteAnchor) return;
+      const panel  = el.closest('.panel');
+      const pid    = panel ? panel.id : 'map';
+      const ptitle = panel ? (panel.getAttribute('data-title')||pid) : 'Mapa do sistema';
+      let base = slug(labelFor(el)), key = pid + '::' + base, n = 1;
+      while(seen[key]){ n++; key = pid + '::' + base + '-' + n; }
+      seen[key] = true;
+      el.dataset.noteAnchor = key;
+      el.dataset.notePanel = pid;
+      el.dataset.notePanelTitle = ptitle;
+      if(!el.dataset.noteLabel) el.dataset.noteLabel = labelFor(el);
+    });
+  }
+
+  /* ============ NOTES — storage ============ */
+  const LS_KEY = 'mariana-guia-notes-v1';
+  let notes = [];
+  function loadNotes(){ try { notes = JSON.parse(localStorage.getItem(LS_KEY)) || []; } catch(e){ notes = []; } }
+  function saveNotes(){ try { localStorage.setItem(LS_KEY, JSON.stringify(notes)); } catch(e){} updateCount(); }
+  function updateCount(){ const c = document.getElementById('noteCount'); c.textContent = notes.length; c.classList.toggle('zero', notes.length === 0); }
+  function noteByAnchor(a){ return notes.find(n => n.anchor === a); }
+  function activeScope(){ return mapView.hidden ? (document.querySelector('.panel.active') || document) : mapView; }
+
+  /* ============ NOTES — pins ============ */
+  function renderPins(scope){
+    const root = scope || document;
+    $$('.note-flag', root).forEach(f => f.remove());
+    notes.forEach(n => {
+      const el = root.querySelector('[data-note-anchor="' + cssEsc(n.anchor) + '"]');
+      if(el){
+        const flag = document.createElement('button');
+        flag.className = 'note-flag'; flag.type = 'button'; flag.title = 'Ver / editar nota'; flag.textContent = '✏';
+        flag.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); openEditor(el); });
+        el.appendChild(flag);
+      }
+    });
+  }
+
+  /* ============ NOTES — mode ============ */
+  const annotToggle = document.getElementById('annotToggle');
+  function toggleNoteMode(on){
+    const next = (on === undefined) ? !document.body.classList.contains('note-mode') : on;
+    document.body.classList.toggle('note-mode', next);
+    annotToggle.classList.toggle('on', next);
+    annotToggle.setAttribute('aria-pressed', String(next));
+    if(next){ hideTip(); toast('Modo anotação: clique num bloco pra anotar'); }
+  }
+  annotToggle.addEventListener('click', () => toggleNoteMode());
+  document.getElementById('annotDone').addEventListener('click', () => toggleNoteMode(false));
+
+  /* capture phase: in note-mode, a click on any annotatable opens the editor */
+  document.addEventListener('click', e => {
+    if(!document.body.classList.contains('note-mode')) return;
+    if(e.target.closest('.note-flag') || e.target.closest('#noteEditor')) return;
+    const el = e.target.closest('[data-note-anchor]');
+    if(el){ e.preventDefault(); e.stopPropagation(); openEditor(el); }
+  }, true);
+
+  /* ============ NOTES — editor popover ============ */
+  const editor   = document.getElementById('noteEditor');
+  const neText   = document.getElementById('neText');
+  const neLoc    = document.getElementById('neLoc');
+  const neDelete = document.getElementById('neDelete');
+  let editingAnchor = null;
+
+  function openEditor(el){
+    editingAnchor = el.dataset.noteAnchor;
+    const existing = noteByAnchor(editingAnchor);
+    neLoc.textContent = el.dataset.noteLabel || 'Nota';
+    neText.value = existing ? existing.text : '';
+    neDelete.hidden = !existing;
+    editor.classList.add('on');
+    positionEditor(el);
+    setTimeout(() => neText.focus(), 30);
+  }
+  function positionEditor(el){
+    const r = el.getBoundingClientRect();
+    const er = editor.getBoundingClientRect();
+    const pad = 12;
+    let left = Math.max(pad, Math.min(r.left, window.innerWidth - er.width - pad));
+    let top = r.bottom + 8;
+    if(top + er.height > window.innerHeight - pad) top = Math.max(pad, r.top - er.height - 8);
+    editor.style.left = left + 'px';
+    editor.style.top  = top + 'px';
+  }
+  function closeEditor(){ editor.classList.remove('on'); editingAnchor = null; }
+
+  function saveCurrent(){
+    if(!editingAnchor) return;
+    const el = document.querySelector('[data-note-anchor="' + cssEsc(editingAnchor) + '"]');
+    const text = neText.value.trim();
+    const existing = noteByAnchor(editingAnchor);
+    if(!text){ if(existing) notes = notes.filter(n => n !== existing); closeEditor(); afterNotesChange(); return; }
+    if(existing){ existing.text = text; existing.ts = Date.now(); }
+    else notes.push({
+      id: 'n' + Date.now() + Math.floor(Math.random()*1000),
+      anchor: editingAnchor,
+      label: el ? (el.dataset.noteLabel || '') : '',
+      panel: el ? (el.dataset.notePanel || 'map') : 'map',
+      panelTitle: el ? (el.dataset.notePanelTitle || 'Mapa do sistema') : 'Mapa do sistema',
+      text: text, ts: Date.now()
+    });
+    closeEditor(); afterNotesChange(); toast('Nota salva ✓');
+  }
+  function afterNotesChange(){ saveNotes(); renderPins(activeScope()); renderDrawer(); }
+
+  document.getElementById('neSave').addEventListener('click', saveCurrent);
+  document.getElementById('neCancel').addEventListener('click', closeEditor);
+  neDelete.addEventListener('click', () => {
+    const existing = noteByAnchor(editingAnchor);
+    if(existing) notes = notes.filter(n => n !== existing);
+    closeEditor(); afterNotesChange(); toast('Nota excluída');
+  });
+  neText.addEventListener('keydown', e => { if((e.metaKey||e.ctrlKey) && e.key === 'Enter') saveCurrent(); });
+  document.addEventListener('mousedown', e => {
+    if(editor.classList.contains('on') && !e.target.closest('#noteEditor') && !e.target.closest('.note-flag')) closeEditor();
+  });
+  window.addEventListener('scroll', () => {
+    if(editor.classList.contains('on') && editingAnchor){
+      const el = document.querySelector('[data-note-anchor="' + cssEsc(editingAnchor) + '"]');
+      if(el) positionEditor(el);
+    }
+  }, true);
+
+  /* ============ NOTES — drawer ============ */
+  const drawer = document.getElementById('notesDrawer');
+  const scrim  = document.getElementById('scrim');
+  function openDrawer(){ renderDrawer(); drawer.classList.add('on'); scrim.classList.add('on'); }
+  function closeDrawer(){ drawer.classList.remove('on'); scrim.classList.remove('on'); }
+  document.getElementById('notesOpen').addEventListener('click', openDrawer);
+  document.getElementById('ndClose').addEventListener('click', closeDrawer);
+  scrim.addEventListener('click', closeDrawer);
+
+  function renderDrawer(){
+    const list = document.getElementById('ndList');
+    if(!notes.length){
+      list.innerHTML = '<div class="nd-empty">Nenhuma nota ainda.<br>Clique em <b>✏️ Anotar</b> no topo e depois num bloco do guia pra deixar uma observação ou pedido de ajuste.</div>';
+      return;
+    }
+    const groups = {};
+    notes.forEach(n => { (groups[n.panelTitle] = groups[n.panelTitle] || []).push(n); });
+    let html = '';
+    Object.keys(groups).forEach(g => {
+      html += '<div class="nd-group-h">' + escapeHtml(g) + '</div>';
+      groups[g].forEach(n => {
+        html += '<div class="nd-item">'
+          + '<span class="ndi-loc" data-jump="' + escapeHtml(n.anchor) + '" data-panel="' + escapeHtml(n.panel) + '">📍 ' + escapeHtml(n.label || 'bloco') + '</span>'
+          + '<p class="ndi-text">' + escapeHtml(n.text) + '</p>'
+          + '<div class="ndi-act"><button data-edit="' + n.id + '">Editar</button><button class="del" data-del="' + n.id + '">Excluir</button></div>'
+          + '</div>';
+      });
+    });
+    list.innerHTML = html;
+  }
+  document.getElementById('ndList').addEventListener('click', e => {
+    const jump = e.target.closest('[data-jump]');
+    if(jump){ jumpTo(jump.getAttribute('data-panel'), jump.getAttribute('data-jump'), false); return; }
+    const ed = e.target.closest('[data-edit]');
+    if(ed){ const n = notes.find(x => x.id === ed.getAttribute('data-edit')); if(n) jumpTo(n.panel, n.anchor, true); return; }
+    const del = e.target.closest('[data-del]');
+    if(del){ notes = notes.filter(x => x.id !== del.getAttribute('data-del')); saveNotes(); renderDrawer(); renderPins(activeScope()); }
+  });
+  function jumpTo(panel, anchor, edit){
+    closeDrawer();
+    go((!panel || panel === 'map') ? 'mapa' : panel.replace(/^p-/,''));
+    setTimeout(() => {
+      const el = document.querySelector('[data-note-anchor="' + cssEsc(anchor) + '"]');
+      if(el){
+        el.scrollIntoView({behavior:'smooth', block:'center'});
+        el.classList.add('note-hi');
+        setTimeout(() => el.classList.remove('note-hi'), 1500);
+        if(edit) setTimeout(() => openEditor(el), 260);
+      }
+    }, 130);
+  }
+
+  /* ============ NOTES — export / clear ============ */
+  document.getElementById('ndExport').addEventListener('click', () => {
+    if(!notes.length){ toast('Nenhuma nota pra exportar'); return; }
+    const md = buildMarkdown();
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(md).then(() => toast('Markdown copiado ✓')).catch(()=>{});
+    try {
+      const blob = new Blob([md], {type:'text/markdown'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'notas-guia-mariana.md'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch(e){}
+  });
+  function buildMarkdown(){
+    const groups = {};
+    notes.forEach(n => { (groups[n.panelTitle] = groups[n.panelTitle] || []).push(n); });
+    let md = '# Notas do Guia da Mariana\n\n_' + notes.length + ' nota(s)_\n\n';
+    Object.keys(groups).forEach(g => {
+      md += '## ' + g + '\n\n';
+      groups[g].forEach(n => { md += '- **' + (n.label || 'bloco') + '**: ' + n.text.replace(/\n/g,'\n  ') + '\n'; });
+      md += '\n';
+    });
+    return md;
+  }
+  document.getElementById('ndClear').addEventListener('click', () => {
+    if(!notes.length) return;
+    if(confirm('Apagar todas as ' + notes.length + ' notas? Isso não dá pra desfazer.')){
+      notes = []; saveNotes(); renderDrawer(); renderPins(activeScope()); toast('Notas apagadas');
+    }
+  });
+
+  /* ============ toast ============ */
+  let toastT;
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200);
+  }
+
+  /* ============ init ============ */
+  initAnchors();
+  loadNotes();
+  updateCount();
+  route();
+})();
+</script>
 </body>
 </html>
