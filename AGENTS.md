@@ -1,8 +1,8 @@
 # AGENTS.md — Mariana / Agência Alma
 
-> **Single source of truth para regras de trabalho.** `CLAUDE.md` é um symlink para este arquivo. Qualquer agente (Claude Code, Codex, Cursor) deve ler este documento. Edições feitas via atalho `#` em sessões Claude caem aqui.
+> **Single source of truth para regras de trabalho.** 
 >
-> Para arquitetura técnica (topologia, IDs, fluxos detalhados), leia `docs/ARCHITECTURE.md`. Para estado vivo, `tasks.md`. Para comandos operacionais, `docs/RUNBOOK.md`. Para destilação das lições do projeto irmão Dr. Igor, `docs/referencias/lessons-from-igor.md`.
+> Para arquitetura técnica (topologia, IDs, fluxos detalhados), leia `docs/ARCHITECTURE.md`. Para estado vivo, `tasks.md`. Para comandos operacionais, `docs/RUNBOOK.md`.
 
 ## Missão
 
@@ -12,7 +12,7 @@ A SDR conversacional se chama **Mariana**. Atua em 3 canais inbound (WhatsApp vi
 
 O projeto usa:
 
-- n8n self-hosted em VPS Ubuntu via EasyPanel
+- n8n self-hosted em VPS Ubuntu via Portainer
 - Chatwoot self-hosted em VPS Ubuntu (transport único de mensagens)
 - Supabase Cloud (Postgres + pgvector)
 - Redis embarcado no n8n (batching de mensagens)
@@ -22,11 +22,9 @@ O projeto usa:
 - Anthropic (Claude Sonnet 4.6 como cérebro do agente)
 - ElevenLabs (TTS, plano Starter)
 
-Não use Docker Compose como caminho de implementação. Os serviços já existem no EasyPanel e no Supabase Cloud. A implementação acontece por workflows n8n, migrations SQL, scripts e chamadas controladas às APIs.
+Não use Docker Compose como caminho de implementação. Os serviços já existem no Portainer e no Supabase Cloud. A implementação acontece por workflows n8n, migrations SQL, scripts e chamadas controladas às APIs.
 
 ## Princípio inegociável — Chatwoot é o transport
-
-**O Igor (projeto irmão) descobriu que tentar fazer o n8n orquestrar a inbox quebra**: duplica contatos, duplica conversas, deixa estado inconsistente. **Chatwoot é o transport único. n8n é o cérebro que escuta e responde.**
 
 - Inbox WhatsApp: tipo **"WhatsApp Cloud"** do Chatwoot — Chatwoot fala Meta Cloud API nativamente.
 - Inbox Instagram: tipo **"Instagram"** nativo do Chatwoot — Chatwoot fala Meta Graph nativamente.
@@ -57,7 +55,6 @@ Decisão: nomes simples (sem prefixo `mariana_`) porque o n8n da Alma é dedicad
 ## Fonte de verdade funcional
 
 Referências técnicas:
-- **`docs/referencias/lessons-from-igor.md`** — destilação das 13 lições do projeto Dr. Igor. Use como guia técnico, NÃO copie regras comerciais, prompts, IDs ou telefones do Igor.
 - Integração Meta + Chatwoot: https://www.chatwoot.com/docs/product/channels/whatsapp/whatsapp-cloud
 - n8n: skills `n8n-expression-syntax`, `n8n-workflow-patterns`, `n8n-mcp-tools-expert`, `n8n-validation-expert`, `n8n-node-configuration` + https://docs.n8n.io/
 - Meta Cloud API (apenas administrativo HSM): https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates
@@ -115,9 +112,8 @@ Plano de bootstrap em `tasks.md` — fases 0..12 com checkpoints CHK-1..CHK-7.
 2. **`={{ $vars.X }}`** — Variables é feature Enterprise-only; não funciona em self-hosted Community.
 3. **n8n chamar Meta API para mensagens.** Receber webhook Meta direto, enviar mensagem via Meta direto. Esses caminhos PROIBIDOS — sempre via Chatwoot (`POST /conversations/{id}/messages`).
 4. **UPDATE direto no banco do Chatwoot.** Usar API pública (`/conversations/{id}/assignments`, `/labels`, etc.).
-5. **2 inboxes Chatwoot WhatsApp Cloud ligadas ao mesmo Phone Number Meta simultâneas.** Tradução da lição "1 webhook ativo por vez" do Igor. Comutar = editar a MESMA inbox (trocar Phone Number ID + token), não criar segunda.
-6. **Status `'sending'` em `follow_ups.status`** ou `campaign_contacts.status`. Não está no CHECK constraint — usar `'scheduled'` ou `'in_progress'`.
-7. **Cria conversa Chatwoot manualmente quando Chatwoot já criaria automaticamente** (WhatsApp / Instagram). Exceção: `MARIANA_Inbound_Form` cria via API porque o transporte de entrada é form externo. Idempotência obrigatória.
+5. **Status `'sending'` em `follow_ups.status`** ou `campaign_contacts.status`. Não está no CHECK constraint — usar `'scheduled'` ou `'in_progress'`.
+6. **Cria conversa Chatwoot manualmente quando Chatwoot já criaria automaticamente** (WhatsApp / Instagram). Exceção: `MARIANA_Inbound_Form` cria via API porque o transporte de entrada é form externo. Idempotência obrigatória.
 
 **Onde os valores vão:**
 
@@ -133,7 +129,6 @@ Para prod/test swap (Phone Number Meta): trocar Phone Number ID na inbox WhatsAp
 
 ## Segurança e gates
 
-- `.claude/CREDENCIAIS.md` é gitignored. Nunca commitar segredos.
 - `errorWorkflow: <MARIANA_Error_Logger_ID>` em TODOS os workflows MARIANA_*.
 - HMAC do webhook Chatwoot→n8n validado **antes** de qualquer processamento via setting `chatwoot_webhook_hmac_secret`.
 - Kill switches em `settings`:
@@ -245,14 +240,11 @@ Mariana é SDR humana profissional, tom consultivo, não declara IA. Em dúvida 
 
 ## Condutas proibidas
 
-- imprimir tokens, API keys, passwords, connection strings completas ou service role keys
 - apagar workflows que não foram criados pela Mariana
-- alterar workflows do projeto irmão Igor (`Instituto-Igor/`)
 - enviar mensagem WhatsApp/IG real sem aprovação do usuário (Marco)
 - ativar webhook Chatwoot pra prod sem autorização
 - configurar Phone Number prod em inbox sem autorização
 - atualizar banco interno do Chatwoot diretamente (usar API pública)
-- ter 2 inboxes Chatwoot ligadas ao mesmo Phone Number Meta simultâneas (incident lesson Igor traduzida)
 - n8n chamar Meta API para enviar/receber mensagens (apenas administrativo HSM via `mariana_meta_admin`)
 - criar conversa Chatwoot quando Chatwoot criaria automaticamente (WhatsApp/IG)
 - deixar rota `unknown` sem tratamento em switches

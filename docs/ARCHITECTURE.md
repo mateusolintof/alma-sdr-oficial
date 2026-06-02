@@ -72,8 +72,6 @@ Lead manda msg via WhatsApp
 1. **WhatsApp Cloud** — Phone Number ID Meta + WABA + System User Token. Chatwoot é o cliente oficial.
 2. **Instagram** — Page Instagram conectada via Meta App. Chatwoot recebe DMs via Graph.
 
-Não usar inbox tipo "API channel" para WhatsApp/IG — força n8n a criar conversas manualmente (caminho que quebra, lição Igor).
-
 ### Teams (criados via `scripts/seed-chatwoot.sh`)
 
 | Team | Quando o lead vai pra cá |
@@ -317,7 +315,6 @@ Categorias:
 | D19 | RAG retrieval embutido no Agent (top-k=5 sempre) | Custo + determinismo |
 | D20 | Memória cross-canal: mesmo `contact_id` → mesmas `conversation_summaries` + `lead_facts` | Mariana lembra do IG quando lead responde WhatsApp |
 | D21 | Marco único usuário humano → dashboard = apenas Chatwoot | SPEC |
-| D22 | `.sdk.ts` fonte de verdade, `.json` export pós-deploy | Pattern Igor |
 
 ## 18. Estado e dívidas
 

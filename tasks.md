@@ -36,7 +36,6 @@ Antes do agente executor avançar passos que exigem credenciais reais, o usuári
 - [x] Escrever docs/ARCHITECTURE.md
 - [x] Escrever docs/RUNBOOK.md
 - [x] Escrever docs/logica-fluxo-*.md (3 specs funcionais)
-- [x] Escrever docs/referencias/lessons-from-igor.md
 - [x] Escrever docs/templates-hsm/*.md (6 textos canônicos)
 - [x] Escrever meta-whatsapp/templates/*.json (6 JSONs Meta API)
 - [x] Escrever READMEs auxiliares + .env.example
@@ -107,7 +106,7 @@ Antes do agente executor avançar passos que exigem credenciais reais, o usuári
 - [ ] CHK-7: humano valida primeiras 24h
 
 ### Fase 11 — Operação contínua
-- [ ] Monitorar Health Check diariamente
+- [ ] Monitorar Health Check diariamented
 - [ ] Renovar token Meta antes de 60 dias
 - [ ] Revisar `events('infra_error')` semanalmente
 - [ ] Aplicar evoluções via PR + migrations sequenciais
