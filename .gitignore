@@ -39,3 +39,7 @@ scripts/reports/raw/
 # Outputs intermediários
 scripts/reports/*.json
 scripts/reports/*.html
+
+# Vercel deploy staging (guia)
+guia-mariana/
+.deploy-guia/

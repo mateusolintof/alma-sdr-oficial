@@ -186,6 +186,18 @@
   .clink .ci { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 14px; flex: none; background: color-mix(in oklab, var(--row, var(--c-infra)) 16%, var(--card)); }
   .clink small { display: block; font-weight: 500; font-size: 11.5px; color: var(--ink-faint); margin-top: 1px; }
 
+  /* complete-journey CTA on the map */
+  .completa-cta { display:flex; align-items:center; gap:14px; width:100%; text-align:left; cursor:pointer; margin:18px 0 4px;
+    background: color-mix(in oklab, var(--accent) 9%, var(--card)); border:1px solid color-mix(in oklab, var(--accent) 28%, var(--line));
+    border-radius:14px; padding:15px 18px; transition: background .15s, border-color .15s, transform .15s var(--ease); }
+  .completa-cta:hover { background: color-mix(in oklab, var(--accent) 15%, var(--card)); transform: translateY(-1px); }
+  .completa-cta:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .completa-cta .cc-ic { font-size:23px; width:44px; height:44px; border-radius:12px; display:grid; place-items:center; flex:none; background: color-mix(in oklab, var(--accent) 16%, var(--card)); }
+  .completa-cta .cc-tx { flex:1; min-width:0; }
+  .completa-cta .cc-tx b { font-size:16px; display:block; letter-spacing:-.2px; color:var(--ink); font-family:var(--font-display); }
+  .completa-cta .cc-tx small { font-size:13px; color:var(--ink-soft); }
+  .completa-cta .cc-go { font-size:20px; color:var(--accent); flex:none; }
+
   /* ============ PANELS (detail views) ============ */
   .panel { display: none; }
   .panel.active { display: block; animation: panelIn .34s var(--ease); }
@@ -433,6 +445,12 @@
     </div>
   </section>
 
+  <button class="completa-cta" data-go="completa">
+    <span class="cc-ic">🧭</span>
+    <span class="cc-tx"><b>Ver a jornada completa, com os workflows</b><small>ponta a ponta: qual workflow do n8n entra em cada momento</small></span>
+    <span class="cc-go">›</span>
+  </button>
+
   <div class="mapband-label"><span class="ix">01</span><h2>A jornada do lead, de ponta a ponta</h2><span class="rule"></span></div>
 
   <div class="systemmap">
@@ -533,6 +551,33 @@
 
 <!-- ===================== PANELS ===================== -->
 <div id="panels">
+<!-- ===== JORNADA COMPLETA (com os workflows) ===== -->
+<section class="panel" id="p-completa" data-title="A jornada completa com os workflows" style="--row:var(--accent)">
+  <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
+  <div class="panel-head" data-note-label="Jornada completa · cabeçalho">
+    <div class="panel-ico">🧭</div>
+    <div class="ph-text"><div class="panel-tag">Visão completa</div><h2 class="panel-title">A jornada completa, com os workflows</h2><div class="panel-node">ponta a ponta: qual workflow do n8n entra em cada momento</div></div>
+  </div>
+  <div class="panel-body">
+    <div class="tldr"><b>Como ler:</b> de cima pra baixo é a vida de um lead, do primeiro “oi” até a call marcada (ou o follow-up). Cada caixa diz <b>qual workflow do n8n</b> entra ali e o que ele faz. Clique no nome de um workflow pra abrir a explicação individual dele.</div>
+
+    <div class="callout info">⚙️ <b>Sempre rodando por baixo, o tempo todo:</b> o <span class="xlink" data-go="health">MARIANA_Health_Check</span> (vigia os 7 serviços a cada 10&nbsp;min) e o <span class="xlink" data-go="error">MARIANA_Error_Logger</span> (captura qualquer falha de qualquer workflow). Os <span class="xlink" data-go="test">MARIANA_TEST_*</span> existem só pra provar que essa rede de segurança funciona. Eles não aparecem na conversa com o lead, mas seguram a peteca.</div>
+
+    <div class="flow">
+      <div class="fbox" style="--row:var(--c-entrada)"><div class="step-n">ENTRA AQUI · 1</div><div class="step-t">O lead manda a 1ª mensagem</div><div class="step-d">Por <b>WhatsApp ou Instagram</b>: o <span class="xlink" data-go="inbound-chatwoot">MARIANA_Inbound_Chatwoot</span> é acordado pelo webhook do Chatwoot, valida o HMAC, passa pelas <b>3 defesas “lead novo”</b>, grava contato e conversa, e só então segue. <br>Por <b>formulário do site</b>: quem entra é o <span class="xlink" data-go="inbound-form">MARIANA_Inbound_Form</span>, que cria a conversa no Chatwoot e dispara a HSM de boas-vindas. Da próxima mensagem em diante, cai no mesmo caminho do Inbound_Chatwoot.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--accent)"><div class="step-n">2</div><div class="step-t">O cérebro decide o que responder</div><div class="step-d">O Inbound chama o <span class="xlink" data-go="agent">MARIANA_Agent</span> — o cérebro: Claude + memória de 3 camadas + busca RAG. Ele lê o histórico, segue a persona da Mariana e decide a resposta e <b>quais ferramentas acionar</b>.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-handoff)"><div class="step-n">3 · ferramentas do cérebro</div><div class="step-t">O cérebro aciona ferramentas quando precisa</div><div class="step-d">Pra marcar etiquetas/atributos ou trocar o time no Chatwoot, ele chama o <span class="xlink" data-go="chatwoot-sync">MARIANA_Tool_Chatwoot_Sync</span>. Pra ver horários livres ou criar a call de 45&nbsp;min, chama o <span class="xlink" data-go="calendar">MARIANA_Calendar_Booker</span>. São “braços” do cérebro, acionados sob demanda.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-agenda)"><div class="step-n">4</div><div class="step-t">A resposta volta pro lead</div><div class="step-d">O texto pronto volta pro <span class="xlink" data-go="inbound-chatwoot">MARIANA_Inbound_Chatwoot</span>, que entrega no WhatsApp/Instagram <b>pelo Chatwoot</b>. O cérebro nunca fala direto com o WhatsApp — quem entrega é sempre o receptor.</div></div>
+      <div class="farrow">↓</div>
+      <div class="fbox" style="--row:var(--c-followup)"><div class="step-n">5 · se o lead some</div><div class="step-t">O follow-up entra sozinho</div><div class="step-d">O <span class="xlink" data-go="followup-wf">MARIANA_Followup_Scheduler</span> roda <b>a cada 15&nbsp;min</b>, pega quem está na hora de ser cutucado (D+1, D+3, D+7, mensal) e escolhe entre texto livre ou modelo HSM conforme a janela de 24h. Se o lead responde, a régua zera; depois de 4 tentativas, para.</div></div>
+    </div>
+
+    <div class="callout tip">📋 <b>O encaixe em uma linha:</b> 2 portas de entrada (<span class="xlink" data-go="inbound-chatwoot">Inbound_Chatwoot</span> · <span class="xlink" data-go="inbound-form">Inbound_Form</span>) → 1 cérebro (<span class="xlink" data-go="agent">Agent</span>) → 2 ferramentas (<span class="xlink" data-go="chatwoot-sync">Chatwoot_Sync</span> · <span class="xlink" data-go="calendar">Calendar_Booker</span>) → 1 régua de retomada (<span class="xlink" data-go="followup-wf">Followup_Scheduler</span>), com 2 vigias sempre ativos (<span class="xlink" data-go="health">Health_Check</span> · <span class="xlink" data-go="error">Error_Logger</span>) e 2 fixtures de teste.</div>
+  </div>
+</section>
 <!-- ===== JORNADA: ENTRADA ===== -->
 <section class="panel" id="p-entrada" data-title="O lead chega" style="--row:var(--c-entrada)">
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
@@ -681,7 +726,7 @@
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
   <div class="panel-head" data-note-label="Recebe Mensagem · cabeçalho">
     <div class="panel-ico">📥</div>
-    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ponto de partida</div><h2 class="panel-title">1 · Recebe Mensagem</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Inbound_Chatwoot</code></div></div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ponto de partida</div><h2 class="panel-title">1 · Recebe Mensagem</h2><div class="panel-node">workflow real no n8n: <code class="k">MARIANA_Inbound_Chatwoot</code> · ID <code class="k">LscWE6oIDXmHEByT</code> · <span class="xlink" data-go="completa">na jornada completa ›</span></div></div>
   </div>
   <div class="panel-body">
     <div class="tldr"><b>O que faz:</b> é a porta principal. Toda mensagem de WhatsApp/Instagram entra por aqui. Ele decide se a Mariana deve responder, guarda tudo no banco, chama o cérebro e devolve a resposta pro lead.</div>
@@ -710,7 +755,7 @@
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
   <div class="panel-head" data-note-label="Recebe Formulário · cabeçalho">
     <div class="panel-ico">📝</div>
-    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ponto de partida</div><h2 class="panel-title">1b · Recebe Formulário</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Inbound_Form</code></div></div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ponto de partida</div><h2 class="panel-title">1b · Recebe Formulário</h2><div class="panel-node">workflow real no n8n: <code class="k">MARIANA_Inbound_Form</code> · ID <code class="k">tZnvDD9D3zrgl7Ck</code> · <span class="xlink" data-go="completa">na jornada completa ›</span></div></div>
   </div>
   <div class="panel-body">
     <div class="tldr"><b>O que faz:</b> quando alguém preenche o formulário do site, este fluxo cria a conversa no Chatwoot e faz a Mariana mandar a <b>primeira</b> mensagem (proativa). É o único caso em que a Mariana puxa conversa.</div>
@@ -733,7 +778,7 @@
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
   <div class="panel-head" data-note-label="O Cérebro · cabeçalho">
     <div class="panel-ico">🧠</div>
-    <div class="ph-text"><div class="panel-tag">Fluxo n8n · chamado pelos receptores</div><h2 class="panel-title">2 · O Cérebro (a Mariana pensa)</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Agent</code></div></div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · chamado pelos receptores</div><h2 class="panel-title">2 · O Cérebro (a Mariana pensa)</h2><div class="panel-node">workflow real no n8n: <code class="k">MARIANA_Agent</code> · ID <code class="k">0DrLHqMpX4m9dsbH</code> · <span class="xlink" data-go="completa">na jornada completa ›</span></div></div>
   </div>
   <div class="panel-body">
     <div class="tldr"><b>O que faz:</b> é o cérebro de verdade. Recebe a mensagem do lead, lembra do histórico, consulta o conhecimento da Alma, e usa a <span class="termo" data-tip="LLM = Large Language Model = modelo de linguagem. É a 'IA que escreve'. Aqui é o Claude, da Anthropic.">IA Claude</span> pra decidir o que responder e quais ações tomar.</div>
@@ -761,7 +806,7 @@
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
   <div class="panel-head" data-note-label="Escrever no Chatwoot · cabeçalho">
     <div class="panel-ico">🏷️</div>
-    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ferramenta</div><h2 class="panel-title">3 · Escrever no Chatwoot</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Tool_Chatwoot_Sync</code></div></div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ferramenta</div><h2 class="panel-title">3 · Escrever no Chatwoot</h2><div class="panel-node">workflow real no n8n: <code class="k">MARIANA_Tool_Chatwoot_Sync</code> · ID <code class="k">IEwWtUlgZb98zZnQ</code> · <span class="xlink" data-go="completa">na jornada completa ›</span></div></div>
   </div>
   <div class="panel-body">
     <div class="tldr"><b>O que faz:</b> é a única “mão” que escreve coisas administrativas no Chatwoot — etiquetas, atributos e transferência de time. Centralizar isso num fluxo só evita bagunça.</div>
@@ -780,7 +825,7 @@
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
   <div class="panel-head" data-note-label="Agendar Call · cabeçalho">
     <div class="panel-ico">📅</div>
-    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ferramenta</div><h2 class="panel-title">4 · Agendar Call</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Calendar_Booker</code></div></div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · ferramenta</div><h2 class="panel-title">4 · Agendar Call</h2><div class="panel-node">workflow real no n8n: <code class="k">MARIANA_Calendar_Booker</code> · ID <code class="k">h61GX5RNsEnVSlQg</code> · <span class="xlink" data-go="completa">na jornada completa ›</span></div></div>
   </div>
   <div class="panel-body">
     <div class="tldr"><b>O que faz:</b> conversa com o Google Calendar do Marco. Tem dois modos: <b>listar horários</b> livres, ou <b>criar</b> a reunião.</div>
@@ -800,7 +845,7 @@
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
   <div class="panel-head" data-note-label="Follow-up Automático · cabeçalho">
     <div class="panel-ico">🔁</div>
-    <div class="ph-text"><div class="panel-tag">Fluxo n8n · relógio · a cada 15 min</div><h2 class="panel-title">5 · Follow-up Automático</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Followup_Scheduler</code></div></div>
+    <div class="ph-text"><div class="panel-tag">Fluxo n8n · relógio · a cada 15 min</div><h2 class="panel-title">5 · Follow-up Automático</h2><div class="panel-node">workflow real no n8n: <code class="k">MARIANA_Followup_Scheduler</code> · ID <code class="k">FIA7Ft9fTdk8gtjv</code> · <span class="xlink" data-go="completa">na jornada completa ›</span></div></div>
   </div>
   <div class="panel-body">
     <div class="tldr"><b>O que faz:</b> a cada 15 minutos, verifica se algum lead precisa ser cutucado (D+1, D+3, D+7, mensal) e manda a mensagem certa, escolhendo entre texto livre ou modelo aprovado, dependendo da janela de 24h.</div>
@@ -827,7 +872,7 @@
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
   <div class="panel-head" data-note-label="Monitoramento · cabeçalho">
     <div class="panel-ico">🩺</div>
-    <div class="ph-text"><div class="panel-tag">Bastidores · relógio · a cada 10 min</div><h2 class="panel-title">Monitoramento (Health Check)</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Health_Check</code></div></div>
+    <div class="ph-text"><div class="panel-tag">Bastidores · relógio · a cada 10 min</div><h2 class="panel-title">Monitoramento (Health Check)</h2><div class="panel-node">workflow real no n8n: <code class="k">MARIANA_Health_Check</code> · ID <code class="k">Zc10Av1eOdwwUy4I</code> · <span class="xlink" data-go="completa">na jornada completa ›</span></div></div>
   </div>
   <div class="panel-body">
     <div class="tldr"><b>O que faz:</b> a cada 10 minutos, “cutuca” os 7 serviços de que o sistema depende pra ver se estão de pé, e tira uma foto de números do banco.</div>
@@ -843,7 +888,7 @@
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
   <div class="panel-head" data-note-label="Registro de Erros · cabeçalho">
     <div class="panel-ico">🛟</div>
-    <div class="ph-text"><div class="panel-tag">Bastidores · rede de segurança</div><h2 class="panel-title">Registro de Erros (Error Logger)</h2><div class="panel-node">nó técnico: <code class="k">MARIANA_Error_Logger</code></div></div>
+    <div class="ph-text"><div class="panel-tag">Bastidores · rede de segurança</div><h2 class="panel-title">Registro de Erros (Error Logger)</h2><div class="panel-node">workflow real no n8n: <code class="k">MARIANA_Error_Logger</code> · ID <code class="k">Kmdx9C76KtORuOFh</code> · <span class="xlink" data-go="completa">na jornada completa ›</span></div></div>
   </div>
   <div class="panel-body">
     <div class="tldr"><b>O que faz:</b> é a rede de segurança. Quando <b>qualquer</b> fluxo quebra, este aqui é acionado automaticamente e anota o erro no banco.</div>
@@ -858,7 +903,7 @@
   <button class="panel-back" data-go="mapa">‹ Voltar ao mapa</button>
   <div class="panel-head" data-note-label="Fluxos de Teste · cabeçalho">
     <div class="panel-ico">🧪</div>
-    <div class="ph-text"><div class="panel-tag">Bastidores · nunca ligados em produção</div><h2 class="panel-title">Fluxos de Teste</h2><div class="panel-node">nós: <code class="k">MARIANA_TEST_Failing_Workflow</code> · <code class="k">MARIANA_TEST_Trampoline</code></div></div>
+    <div class="ph-text"><div class="panel-tag">Bastidores · nunca ligados em produção</div><h2 class="panel-title">Fluxos de Teste</h2><div class="panel-node">workflows reais no n8n: <code class="k">MARIANA_TEST_Failing_Workflow</code> (<code class="k">Idx4OaLOey2gBsvF</code>) · <code class="k">MARIANA_TEST_Trampoline</code> (<code class="k">6ypgoptVyRGTxjOU</code>)</div></div>
   </div>
   <div class="panel-body">
     <div class="tldr"><b>O que fazem:</b> uma dupla que testa se a “rede de segurança” (Error Logger) está mesmo funcionando — quebrando algo de propósito.</div>
@@ -977,6 +1022,8 @@
       <tr><td><b>Supabase / Postgres</b></td><td>O banco de dados na nuvem onde tudo é guardado.</td></tr>
       <tr><td><b>Upsert</b></td><td>“Atualiza se existe, cria se não existe” — numa operação só.</td></tr>
       <tr><td><b>Kill-switch</b></td><td>Interruptor de emergência que desliga uma função inteira de uma vez.</td></tr>
+      <tr><td><b>jsonb</b></td><td>Um tipo de campo do banco que guarda dados flexíveis (como uma ficha com vários campos).</td></tr>
+      <tr><td><b>Queue mode / worker</b></td><td>Modo do n8n em que um processo separado (worker) executa as tarefas. Se ele estiver desligado, nada roda.</td></tr>
     </table>
   </div>
 </section>
