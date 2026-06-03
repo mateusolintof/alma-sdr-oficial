@@ -66,6 +66,8 @@ Decisão: nomes simples (sem prefixo `mariana_`) porque o n8n da Alma é dedicad
 - **Escrita em prod (Supabase INSERT, criar label Chatwoot, ATIVAR workflow) é bloqueada pelo classificador mesmo com bypassPermissions**; leitura é liberada. Ativar workflow = aprovação humana.
 - **`conversations.id` é uuid (interno); `chatwoot_conversation_id` é text.** Tools/Supabase usam o uuid; API Chatwoot usa o chatwoot id — não confundir.
 - **HMAC foi REMOVIDO (Chatwoot não assina webhooks). NÃO re-adicionar.** O nó é "Parse Webhook" (só sanity de `account_id`).
+- **Postgres `queryReplacement` SEMPRE em forma array** `={{ [a, b, c] }}` → vira `$1,$2,$3`. A forma `={{a}},{{b}}` resolve pra string e o n8n faz `split(',')` — **qualquer valor com vírgula** (texto livre, `response_text`, `JSON.stringify(...)`, vetor de embedding) **desalinha/estoura o bind**. (Confirmado na doc oficial n8n; foi a causa-raiz do RAG e dos INSERTs nunca rodarem.)
+- **Nó com saída condicional (Postgres 0 linhas, IF) ANTES de um LangChain Agent multiplica/zera o agente** (roda 1×/item). Garanta exatamente 1 item: `alwaysOutputData` + nó Code run-once que retorna `[{json:...}]`. Contexto lateral (RAG, facts) deve ser lido por expressão `$('Nó').all()`, NÃO ficar na linha principal do agente.
 - IDs de workflows e credenciais n8n vivem em `.claude/CREDENCIAIS.md`.
 
 ## Instruções

@@ -72,11 +72,12 @@ INSERT de mensagem (lead e assistant) tem guarda `WHERE NOT EXISTS (chatwoot_mes
 ## 4. MARIANA_Agent (cérebro)
 
 `On Agent Call` (inputs: conversation_id **uuid**, contact_id uuid, message_text, channel, contact_phone, contact_name, chatwoot_conversation_id)
-→ Load Lead Facts + Summary → **Embed Query** (OpenAI) → **RAG Retrieve** (pgvector, `similarity >= 0.75`, top-5) → Mariana SDR Agent → Build Agent Response (`response_text`).
+→ Load Lead Facts + Summary → **Embed Query** (OpenAI) → **RAG Retrieve** (pgvector, `similarity >= 0.75`, top-5, **Always Output Data**) → **Prep Agent Input** → Mariana SDR Agent → Build Agent Response (`response_text`).
 
 - **Modelo:** Claude Sonnet 4.6, temp 0.4, maxIterations 8.
 - **Memória 3 camadas:** buffer (Postgres Chat Memory, sessionKey `mariana_{conversation_id}`, 25 msgs) + summary (`conversation_summaries` via tool) + facts (`lead_facts` via tool). Facts+summary injetados no system prompt.
-- **RAG:** embutido e determinístico (NÃO é tool); threshold 0.75; injetado no prompt. Se vazio, o agente não inventa.
+- **RAG:** embutido e determinístico (NÃO é tool); threshold 0.75; injetado no prompt via `$('RAG Retrieve').all()`. **NÃO multiplica o agente:** o `Prep Agent Input` (Code, run-once) garante exatamente **1 item** na entrada do agente independente de quantos chunks o RAG retorne (0..5); o RAG tem `alwaysOutputData` para não zerar o item quando 0 chunks. Param do vetor vai em **forma array** (`{{ [ JSON.stringify(embedding) ] }}`) — senão o n8n faria `split(',')` nos 1536 números. Se vazio, o agente não inventa.
+- **Tools no prompt:** o `systemMessage` enumera a **assinatura exata** de cada tool (ASX-style, ex: `request_handoff_marco({ outcome, reason, summary })`) — os campos fixos (`conversation_id`/`contact_id`) são injetados por expressão; só os campos que o modelo decide vão via `$fromAI`.
 - **7 tools** (todas `toolWorkflow`, com IDs injetados do contexto via expressão + campos via `$fromAI`):
   - `set_label_and_attr` → Tool_Chatwoot_Sync (usa chatwoot_conversation_id)
   - `schedule_meeting` → Calendar_Booker (modes list_slots/create/reschedule/cancel)

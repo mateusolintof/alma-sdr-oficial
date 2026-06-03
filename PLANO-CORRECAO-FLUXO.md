@@ -144,5 +144,20 @@ Nada rodou end-to-end (0 conversas reais). Todas as edições são corretas-por-
 10. **Smoke end-to-end** — form→boas-vindas, inbound→qualificação→agendamento, handoff, opt-out, follow-up.
 11. **(POR ÚLTIMO)** reescrever `tasks.md` e alinhar docs com a realidade.
 
+## Auditoria node-by-node (2026-06-03) — 6 correções aplicadas via REST API
+
+Revisão nó-a-nó de `MARIANA_Agent` e `MARIANA_Inbound_Chatwoot` (variáveis in/out, sintaxe, params), cruzada com o projeto de referência ASX (`docs/referencias/asx-project`) e a doc oficial n8n. Achados e fixes (todos aplicados e verificados no n8n ao vivo):
+
+1. 🔴 **Agent / RAG Retrieve** — `queryReplacement` era `{{ JSON.stringify(embedding) }}` (string com 1536 vírgulas) → n8n `split(',')` → 1536 params p/ 1 placeholder → **bind error em toda mensagem** → sub-workflow do Agent estourava → lead nunca respondido. **Fix:** forma array `{{ [ JSON.stringify(embedding) ] }}`.
+2. 🔴 **Agent / topologia RAG** — `RAG Retrieve` (0..5 linhas) alimentava o agente na linha principal → agente rodava 0× (sem chunk ≥0.75 = caso comum → sem resposta) ou N× (respostas duplicadas). **Fix:** `alwaysOutputData` no RAG + nó `Prep Agent Input` (Code run-once → 1 item); RAG segue lido por `$('RAG Retrieve').all()` no prompt.
+3. 🔴 **Inbound / Upsert Contact + Conv** — `queryReplacement` comma-string com `message_text`/`contact_name` (têm vírgula) → desalinha 7 params no 1º inbound. **Fix:** forma array.
+4. 🔴 **Inbound / Persist Assistant Message** — (a) `$2 = $json.id` pegava saída do Load TTS Settings (sem `id`) → `chatwoot_message_id` NULL; (b) `response_text` com vírgula → bind error → `Update last_outbound_at` nunca rodava. **Fix:** array + `$('Send Reply via Chatwoot').first().json.id`.
+5. 🟡 **Inbound / Log Inbound Blocked** — 2º valor `JSON.stringify({...})` com vírgula → bind error no logging. **Fix:** forma array.
+6. 🟡 **Agent / systemMessage** — (a) map do RAG injetava `"- undefined"` com item vazio → filtro `r.json.content`; (b) tools agora com **assinatura explícita** no prompt (ASX-style, ex: `request_handoff_marco({ outcome, reason, summary })`).
+
+Gotchas registrados no `AGENTS.md` (queryReplacement sempre array; nó condicional antes de Agent precisa de 1-item garantido).
+
+**Ainda NÃO rodou end-to-end** — os fixes são estruturais/verificados por GET, não por execução. Smoke segue pendente (autorização de dado de teste + ativação).
+
 ## Credenciais
 Tudo em `.claude/CREDENCIAIS.md` (Supabase conn string, Chatwoot API, Meta admin, n8n API). Já validado: leitura em prod funciona; escrita exige `bypassPermissions` (motivo do restart).
