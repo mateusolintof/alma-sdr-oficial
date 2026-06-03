@@ -4,6 +4,22 @@
 >
 > Para o fluxo técnico ATUAL (topologia, nós, gates reais), leia `docs/ARQUITETURA-ATUAL.md`. Para o histórico de correções e pendências, `PLANO-CORRECAO-FLUXO.md`. Para comandos operacionais, `docs/RUNBOOK.md`.
 
+## ⚡ Estado atual & handoff de sessão — COMECE POR AQUI
+
+**Onde estamos (2026-06-03):** análise profunda + planejamento **concluídos**. Bugs de sintaxe/estrutura/idempotência **corrigidos e no ar** (ver `PLANO-CORRECAO-FLUXO.md`). A **refatoração** (Ondas 1–5 + auditoria do agente) está **registrada e NÃO iniciada**.
+
+**Leia nesta ordem antes de agir:**
+1. `docs/BACKLOG-IMPLEMENTACAO.md` — o que falta, pelas prioridades do dono.
+2. `docs/TASKS-REFATORACAO.md` — tarefas executáveis (Ondas 1–5 → depois P0).
+3. `docs/ANALISE-GAPS-JORNADA.md` — diagnóstico (jornadas A–F) + confronto com o ASX.
+4. `docs/ARQUITETURA-ATUAL.md` — retrato do fluxo vivo.
+
+**Prioridades do dono (NÃO inverter):** (1) qualidade do agente conversacional → (2) correção estrutural → (3) observabilidade → (4) garantias de fluxo → (5) **segurança é secundária**. O dono manda; segurança não é o centro.
+
+**Direção arquitetural decidida:** gating da IA por **TEAM** do Chatwoot (Mariana = team `6`; transferiu de team → IA desliga). É a maior refatoração (Onda 1). Aposentar `Check IA Match` e enxugar `Route by Event`.
+
+**Regras de execução:** NÃO execute escrita em prod / ativação de workflow / DDL sem **autorização humana explícita** desta sessão. Execute **onda por onda**, só quando o dono mandar. Fonte de verdade = workflows **vivos** no n8n (não os `*.sdk.ts`). **NÃO** re-adicionar HMAC.
+
 ## Missão
 
 Você é o agente de engenharia responsável por implementar, validar e documentar o sistema de automação SDR conversacional da **Agência Alma**.
