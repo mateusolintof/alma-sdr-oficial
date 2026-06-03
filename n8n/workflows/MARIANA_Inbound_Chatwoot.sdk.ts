@@ -55,28 +55,28 @@ const ack200 = node({
   },
 });
 
-const validateHmac = node({
+const parseWebhook = node({
   type: 'n8n-nodes-base.code',
   version: 2,
   config: {
-    name: 'Validate HMAC',
+    name: 'Parse Webhook',
     parameters: {
       mode: 'runOnceForAllItems',
       language: 'javaScript',
       jsCode: `
-const crypto = require('crypto');
 const item = $input.first().json;
-const headers = item.headers || {};
 const body = item.body || {};
 
-// TODO: ler chatwoot_webhook_hmac_secret de settings ou env-equivalente em Postgres
-// Para esqueleto, pular validation se header ausente.
-const signature = headers['x-chatwoot-signature'] || '';
+// Chatwoot NAO assina webhooks com HMAC. Protecao = obscuridade da URL +
+// sanity do account_id (aceita apenas a account Chatwoot esperada).
+const acc = (body.account && body.account.id) || body.account_id;
+if (acc != null && String(acc) !== '1') {
+  throw new Error('Webhook de account inesperada: ' + acc);
+}
 
 return [{
   json: {
     body,
-    signatureValid: true,
     inbox_id: body.conversation?.inbox_id,
     event: body.event,
     message_type: body.message_type,
@@ -87,7 +87,7 @@ return [{
     },
     position: [540, 400],
   },
-  output: [{ body: {}, signatureValid: true, event: 'message_created' }],
+  output: [{ body: {}, event: 'message_created' }],
 });
 
 const branchEvent = switchCase({
@@ -245,7 +245,7 @@ WHERE chatwoot_conversation_id = $1::text;
       `.trim(),
       options: {
         queryReplacement: expr(
-          "{{ $('Validate HMAC').first().json.body.conversation.id }}"
+          "{{ $('Parse Webhook').first().json.body.conversation.id }}"
         ),
       },
     },
@@ -266,7 +266,7 @@ const logHumanTakeover = node({
         "INSERT INTO public.events (event_type, conversation_id, payload) VALUES ('human_takeover_detected', (SELECT id FROM public.conversations WHERE chatwoot_conversation_id = $1::text LIMIT 1), '{}'::jsonb);",
       options: {
         queryReplacement: expr(
-          "{{ $('Validate HMAC').first().json.body.conversation.id }}"
+          "{{ $('Parse Webhook').first().json.body.conversation.id }}"
         ),
       },
     },
@@ -286,7 +286,7 @@ const computeGates = node({
       language: 'javaScript',
       jsCode: `
 const item = $input.first().json;
-const body = item.body || $('Validate HMAC').first().json.body;
+const body = item.body || $('Parse Webhook').first().json.body;
 const conv = body.conversation || {};
 const labels = (conv.labels || []).map(l => typeof l === 'string' ? l : l.title);
 
@@ -621,7 +621,7 @@ return [{ json: { event: 'conversation_updated', changes, conv_id: body.id } }];
 export default workflow('mariana-inbound-chatwoot', 'MARIANA_Inbound_Chatwoot')
   .add(
     sticky(
-      '## MARIANA_Inbound_Chatwoot — UNICO receptor de mensagens\n\nFluxo principal: ack 200 -> validate HMAC -> route by event -> message_created.incoming -> compute gates (3 camadas defesa) -> upsert contact/conv -> call Agent -> send via Chatwoot -> persist + update timestamps.\n\nFluxo human takeover: message_created.outgoing + Check IA Match falha -> flip owner_flow human_daytime.\n\nFluxo label change: conversation_updated -> handler (label `agendado` ou `ai_disabled` -> side-effect).\n\n**Multiplos TODOs antes de publicar**:\n- URL hardcoded https://chatwoot.example.com — substituir por leitura settings\n- TODO_REPLACE_WITH_AGENT_ID no Call MARIANA_Agent\n- Validar HMAC real com crypto.createHmac no node Validate HMAC\n- Adicionar Redis batching antes do Compute Gates (Push -> Wait 3s -> Get -> Last -> Delete)\n- Adicionar switch de midia (audio -> Whisper, imagem -> compliance, doc -> handoff)\n- Adicionar branch para conv com label \'pos_call\' aplicada manualmente\n\nFlujo TTS após resposta texto: paralelo gerar audio ElevenLabs + post como attachment.',
+      '## MARIANA_Inbound_Chatwoot — UNICO receptor de mensagens\n\nFluxo principal: ack 200 -> parse webhook (sanity account_id) -> route by event -> message_created.incoming -> compute gates (3 camadas defesa) -> upsert contact/conv -> call Agent -> send via Chatwoot -> persist + update timestamps.\n\nFluxo human takeover: message_created.outgoing + Check IA Match falha -> flip owner_flow human_daytime.\n\nFluxo label change: conversation_updated -> handler (label `agendado` ou `ai_disabled` -> side-effect).\n\n**Multiplos TODOs antes de publicar**:\n- URL hardcoded https://chatwoot.example.com — substituir por leitura settings\n- TODO_REPLACE_WITH_AGENT_ID no Call MARIANA_Agent\n- Adicionar Redis batching antes do Compute Gates (Push -> Wait 3s -> Get -> Last -> Delete)\n- Adicionar switch de midia (audio -> Whisper, imagem -> compliance, doc -> handoff)\n- Adicionar branch para conv com label \'pos_call\' aplicada manualmente\n\nFlujo TTS após resposta texto: paralelo gerar audio ElevenLabs + post como attachment.',
       [chatwootWebhook, updateLastOutbound],
       { color: 6 }
     )
@@ -629,7 +629,7 @@ export default workflow('mariana-inbound-chatwoot', 'MARIANA_Inbound_Chatwoot')
   .add(chatwootWebhook)
   .to(ack200)
   .add(chatwootWebhook)
-  .to(validateHmac)
+  .to(parseWebhook)
   .to(
     branchEvent
       .onCase(

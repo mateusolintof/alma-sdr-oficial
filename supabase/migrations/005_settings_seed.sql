@@ -68,11 +68,6 @@ INSERT INTO public.settings (key, value, description) VALUES
     'Inbox Instagram Chatwoot. PREENCHER após criar inbox IG na conta da Alma.')
 ON CONFLICT (key) DO NOTHING;
 
-INSERT INTO public.settings (key, value, description) VALUES
-  ('chatwoot_webhook_hmac_secret', '""'::jsonb,
-    'HMAC secret pro webhook Chatwoot→n8n. Validado em MARIANA_Inbound_Chatwoot ANTES de processar.')
-ON CONFLICT (key) DO NOTHING;
-
 -- Topologia de 3 teams (decisão 2026-05-28):
 INSERT INTO public.settings (key, value, description) VALUES
   ('team_mariana_ativa_id', '6'::jsonb,

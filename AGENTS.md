@@ -2,7 +2,7 @@
 
 > **Single source of truth para regras de trabalho.** 
 >
-> Para arquitetura técnica (topologia, IDs, fluxos detalhados), leia `docs/ARCHITECTURE.md`. Para estado vivo, `tasks.md`. Para comandos operacionais, `docs/RUNBOOK.md`.
+> Para o fluxo técnico ATUAL (topologia, nós, gates reais), leia `docs/ARQUITETURA-ATUAL.md`. Para o histórico de correções e pendências, `PLANO-CORRECAO-FLUXO.md`. Para comandos operacionais, `docs/RUNBOOK.md`.
 
 ## Missão
 
@@ -55,6 +55,18 @@ Decisão: nomes simples (sem prefixo `mariana_`) porque o n8n da Alma é dedicad
 ## Fonte de verdade 
 
 - Nenhum arquivo e código presente nesse repositorio é Fonte da Verdade.
+- Os **workflows ao vivo no n8n** são a fonte de verdade do fluxo, **não** os `n8n/workflows/*.sdk.ts` (stale/divergentes). Ler estado real via `mcp__n8n-mcp__get_workflow_details` ou API REST n8n.
+
+## n8n — gotchas de edição (aprendidos)
+
+- **n8n-mcp rejeita credencial `httpHeaderAuth`** ("does not accept credential"). Workaround: adicionar o nó sem credencial via MCP, depois anexar via API REST (`PUT /api/v1/workflows/{id}`, header `X-N8N-API-KEY`, body só `{name,nodes,connections,settings}`).
+- **PUT da API n8n: filtrar `settings`** para `{executionOrder, errorWorkflow, timezone, save*, executionTimeout}` — extras (ex: `availableInMCP`) dão HTTP 400.
+- **Auto-assign de credencial só funciona com 1 credencial do tipo** (postgres/openai/anthropic/redis/google ok). `httpHeaderAuth` tem 2 (chatwoot+elevenlabs) → anexar manual via API REST.
+- **`setNodeParameter` no path `/calendar` de nó googleCalendar APAGA `resource`/`operation`** — editar googleCalendar via API REST e re-verificar.
+- **Escrita em prod (Supabase INSERT, criar label Chatwoot, ATIVAR workflow) é bloqueada pelo classificador mesmo com bypassPermissions**; leitura é liberada. Ativar workflow = aprovação humana.
+- **`conversations.id` é uuid (interno); `chatwoot_conversation_id` é text.** Tools/Supabase usam o uuid; API Chatwoot usa o chatwoot id — não confundir.
+- **HMAC foi REMOVIDO (Chatwoot não assina webhooks). NÃO re-adicionar.** O nó é "Parse Webhook" (só sanity de `account_id`).
+- IDs de workflows e credenciais n8n vivem em `.claude/CREDENCIAIS.md`.
 
 ## Instruções
 

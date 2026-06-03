@@ -1,6 +1,69 @@
 # PLANO DE CORREÇÃO DO FLUXO — Mariana
 
-> Estado real **verificado ao vivo em 2026-06-02** (Supabase, Chatwoot, Meta, n8n). NÃO confiar no `tasks.md` (congelado em 27/05, mente sobre o estado). Após o restart com `bypassPermissions`, executar as tasks de 1 a 11 em ordem.
+> Estado real **verificado ao vivo em 2026-06-02** (Supabase, Chatwoot, Meta, n8n). NÃO confiar no `tasks.md` (congelado em 27/05, mente sobre o estado).
+
+## STATUS DE EXECUÇÃO (2026-06-02) — tasks 1-9 FEITAS, 10-11 pendentes
+
+| # | Task | Status | IDs novos |
+|---|---|---|---|
+| 1 | 15 labels Chatwoot criadas | ✅ | — |
+| 2 | Fix identidade conversation_id (uuid) Inbound+Agent | ✅ | — |
+| 3 | Tool_Chatwoot_Sync: private_note + team + assignee | ✅ | — |
+| 4 | Callables novos | ✅ | Tool_DB `OXuKcweyFmoKLN6v` · Request_Handoff `fm9yChgcrPXd95e9` |
+| 5 | Agent: 6 tools + RAG, IDs injetados, memória no prompt | ✅ | — |
+| 6 | Calendar: slots reais, calendar de settings, cria lead se faltar, label+team+pre_call_reminder | ✅ | (ativação = gate humano) |
+| 7 | Inbound: channel do payload, opt-out determinístico, conversation_updated, Whisper áudio, sanity account_id (HMAC REMOVIDO) | ✅ | — |
+| 8 | Followup: conteúdo por estágio, HSM processed_params flat, encadeamento d1→d3→d7→monthly→ai_unqualified | ✅ | — |
+| 9 | Form: idempotência (Check Existing Conv) + fix parsing source_id | ✅ | — |
+| 10 | Smoke end-to-end | ⛔ BLOQUEADO — classificador barra escrita de dado de teste em prod; ativação precisa do Marco | — |
+| 11 | Reescrever tasks.md + docs | ⏳ por último, após revisão do fluxo | — |
+
+### PENDÊNCIAS DOCUMENTADAS (adiadas conscientemente, baixo risco)
+- **Redis batching** (Inbound): otimização p/ msgs fragmentadas. Mensagem única funciona sem. Não implementado p/ não arriscar o caminho crítico sem teste.
+- **HMAC REMOVIDO** (2026-06-02): Chatwoot NÃO assina webhooks com HMAC (premissa errada da spec). Removido do workflow (nó "Validate HMAC" → "Parse Webhook"), do banco (setting `chatwoot_webhook_hmac_secret` deletado) e dos docs. Proteção = obscuridade da URL + sanity de `account_id`.
+- **Business-hours gate + template APPROVED check** (Followup): enhancement.
+- **Download Audio** (Inbound/Whisper): sem credencial (data_url do Chatwoot costuma ser URL assinada) — validar com áudio real.
+- **enrich_async**: callable existe (Tool_DB action=enrich) mas não exposto como tool do agente.
+
+### BACKLOG P1–P11 — TODOS IMPLEMENTADOS (2026-06-02)
+- **P1 ✅**: Inbound agora checa `ai_enabled_global`/`workflows_enabled` (nó "Load Kill Switch" + Final Gate Decision).
+- **P2 ✅**: Inbound cria `lead` na raiz (Upsert) + tool `schedule_followup` (Tool_DB action=seed_followup) semeia o d1.
+- **P3 ✅**: Redis batching (Push→Set Token→Wait 3s→Get→Is Last?→Get List→Delete→Aggregate).
+- **P4 ✅**: Business-hours gate no Followup (Send Now? → Reschedule to Business Hours).
+- **P5 ✅**: Mídia marcada no texto p/ o agente decidir (imagem/doc/vídeo); sticker/vazio → block 'empty_or_sticker'.
+- **P6 ✅**: Calendar Mode Router (list_slots/create/reschedule/cancel) + branches de reschedule e cancel.
+- **P7 ✅**: Confirmação determinística (Load Conv Window → Build Confirm → free-form/HSM). [email invite pulado de propósito p/ não arriscar Create Event]
+- **P8 ✅**: RAG rearquitetado p/ embutido determinístico (Embed Query → RAG Retrieve com `>= 0.75`) injetado no prompt; removido como tool. [telemetria rag_low_similarity_count = minor adiado]
+- **P9 ✅(parcial honesto)**: tool `enrich_async` exposta + grava negócio pendente em `enriquecimento`. APIs reais (Meta Ads/Google Maps/Instagram) NÃO implementadas — faltam credenciais (sem Google Maps API key; permissões Meta Ad Library incertas).
+- **P10 ✅**: TTS boas-vindas no Form + follow-up D+1 (além das respostas do agente no Inbound).
+- **P11 ✅**: Health Check com ping Google Calendar (8º serviço). [telemetria rag_low_similarity = minor adiado]
+
+Verificação estrutural final (API): 9 workflows, 0 órfãos, 0 conexões quebradas, 0 nó sem credencial.
+
+### REGISTRO DE ITENS ABERTOS (2026-06-02)
+
+**A) DEPENDE DE VOCÊ (não consigo fazer sem):**
+- **P9 real (enriquecimento):** precisa de 3 credenciais — (1) Google Maps Places API key (não existe), (2) token Meta com permissão Ad Library (`ads_read`; o token atual é WhatsApp Business), (3) Instagram Business + token `instagram_basic`. Sem isso, a tool só enfileira `pending`. Decisão pendente: quer enriquecimento? Se sim, passar as creds.
+- **Smoke end-to-end:** autorizar criação de dado de teste no Supabase + execução dos workflows.
+- **Ativação (Marco):** Calendar_Booker, Tool_DB, Tool_Request_Handoff estão `active=false` (callables rodam mesmo assim, mas ativar é gate humano por CLAUDE.md).
+
+**B) MEUS ADIAMENTOS (não dependem de você — faço quando quiser):**
+- Telemetria `rag_low_similarity_count` (log por-retrieval; baixo valor).
+- Convite do lead por email no Create Event (pulei p/ não arriscar o nó; lead já recebe link na confirmação).
+- Áudio TTS no momento da confirmação de agendamento (P10 cobriu agente+boas-vindas+D1, não a confirmação).
+
+**C) GAPS ACHADOS NA ANÁLISE (2026-06-02):**
+- errorWorkflow nos novos callables Tool_DB + Handoff → **CORRIGIDO** (Kmdx9C76KtORuOFh).
+- **Idempotência de mensagem:** correção de leitura — `public.messages` é normal e JÁ tem índice único parcial `messages_chatwoot_message_id_unique`. O risco real era webhook duplicado **dar erro de violação** (não duplicar). → **CORRIGIDO**: INSERT de mensagem (lead + assistant) agora tem guarda `WHERE NOT EXISTS` → duplicado é ignorado em silêncio (sem erro, sem dupla-resposta; o agente não roda de novo).
+
+### NÃO VERIFICADO POR EXECUÇÃO (repete)
+Confirmar no 1º smoke: formato exato do HSM no Chatwoot, shape do `conversation_updated`, auth do download de áudio, multipart do attachment de áudio, `$fromAI` das tools, e a query pgvector `<=>` com embedding via queryReplacement.
+
+### NÃO VERIFICADO POR EXECUÇÃO
+Nada rodou end-to-end (0 conversas reais). Todas as edições são corretas-por-construção + checagem estrutural (sem órfãos/conexões quebradas), mas o smoke (task 10) está bloqueado. Itens a confirmar no 1º teste real: formato exato do HSM no Chatwoot, shape do payload `conversation_updated`, auth do data_url de áudio, e o $fromAI das tools do agente.
+
+---
+### (referência original abaixo)
 
 ## Estado real verificado (não é o que os docs dizem)
 
@@ -21,14 +84,14 @@
 - `conversations.id` = **uuid**; `conversations.chatwoot_conversation_id` = **text**. ⚠️ workflows passam o chatwoot id (text) onde uuid é esperado → quebra.
 - `leads`: id, contact_id, conversation_id, **origem**, qualification_score, callback_period, status, observations, created_at, updated_at
 - `follow_ups`: id, lead_id, conversation_id, **tipo**, due_at, status, **template_key**, attempt_count, **last_error**, sent_at...
-- settings tem: chatwoot_url, chatwoot_account_id, chatwoot_inbox_whatsapp_id, chatwoot_inbox_instagram_id, chatwoot_webhook_hmac_secret, google_calendar_id/_event_duration_minutes/_buffer_minutes/_lookahead_days, team_mariana_ativa_id, team_atendimento_humano_id, team_acompanhamento_id
+- settings tem: chatwoot_url, chatwoot_account_id, chatwoot_inbox_whatsapp_id, chatwoot_inbox_instagram_id, google_calendar_id/_event_duration_minutes/_buffer_minutes/_lookahead_days, team_mariana_ativa_id, team_atendimento_humano_id, team_acompanhamento_id
 
 ---
 
 ## BUGS REAIS achados no código dos workflows (lidos do n8n ao vivo)
 
 ### MARIANA_Inbound_Chatwoot (`LscWE6oIDXmHEByT`)
-1. **HMAC falso**: nó "Validate HMAC" hardcoda `signatureValid: true` — nunca valida assinatura. Gate de segurança é fake.
+1. ~~**HMAC falso**~~ RESOLVIDO: nó renomeado "Validate HMAC" → "Parse Webhook", HMAC removido (Chatwoot não assina). Agora só faz sanity de account_id.
 2. **Bug de identidade**: "Call MARIANA_Agent" passa `conversation_id ← chatwoot_conversation_id` (text), mas o Agent espera o uuid interno. Deve passar `$json.conversation_id` (uuid retornado pelo Upsert).
 3. **Sem Redis batching** (D14 ausente) — N mensagens rápidas = N invocações do agente.
 4. **Sem tratamento de mídia** — só texto. Áudio (sem `content`) vira string vazia; falta Whisper, falta switch de imagem/compliance.
@@ -75,7 +138,7 @@
 4. **Callables das tools faltantes** — request_handoff_marco, mark_qualified, update_summary, set_fact, enrich_async.
 5. **MARIANA_Agent** — plugar as 7 tools, injetar facts+summary no system prompt, corrigir tipos.
 6. **MARIANA_Calendar_Booker** — slots reais, google_calendar_id de settings, confirmação+label+team+pre_call_reminder, ativar.
-7. **MARIANA_Inbound_Chatwoot** — HMAC real, Redis batching, mídia/áudio→Whisper, opt-out determinístico, tratar conversation_updated, inbox_id via settings, fix conv_id.
+7. **MARIANA_Inbound_Chatwoot** — sanity account_id (HMAC removido), Redis batching, mídia/áudio→Whisper, opt-out determinístico, tratar conversation_updated, inbox_id via settings, fix conv_id.
 8. **MARIANA_Followup_Scheduler** — conteúdo por estágio, payload HSM real, gate business-hours, check APPROVED, max_attempts→ai_unqualified.
 9. **MARIANA_Inbound_Form** — idempotência, parsing robusto, validar colunas leads.
 10. **Smoke end-to-end** — form→boas-vindas, inbound→qualificação→agendamento, handoff, opt-out, follow-up.

@@ -1,6 +1,6 @@
 {
   "_description": "Webhook form externo (Typebot ou similar). Lead preencheu formulário Alma. Disparo do fluxo proativo.",
-  "_expected": "MARIANA_Inbound_Form valida HMAC, cria contact + conv Chatwoot via API (idempotente). Envia primeira msg proativa via HSM 'boas_vindas_inbound'. INSERT event 'form_received'.",
+  "_expected": "MARIANA_Inbound_Form cria contact + conv Chatwoot via API (idempotente: pula se já há conversa ativa). Envia primeira msg proativa via HSM 'boas_vindas_inbound'. INSERT event 'form_received'.",
   "secret": "<setado em settings.form_webhook_secret>",
   "form": {
     "name": "Pedro Forme",

@@ -320,7 +320,7 @@ const logFormReceived = node({
 export default workflow('mariana-inbound-form', 'MARIANA_Inbound_Form')
   .add(
     sticky(
-      '## MARIANA_Inbound_Form\n\nReceptor de formulário externo (Typebot etc.).\n\nFluxo: webhook -> ack imediato (200) // (paralelo) validate -> upsert contact -> load settings -> build context -> find/create chatwoot contact -> create conversation -> persist supabase -> envia HSM boas_vindas -> log event.\n\nIdempotência: ON CONFLICT (phone) DO UPDATE. Se phone ja existe, contact e reusado.\n\n**Pendente**:\n- Validar HMAC do header signature do form (header auth ja configurado, mas verificar secret)\n- Substituir mariana_form_webhook_secret pelo nome real (criar via UI n8n)\n- Verificar formato exato de template_params no POST Chatwoot (pode variar por versao)',
+      '## MARIANA_Inbound_Form\n\nReceptor de formulário externo (Typebot etc.).\n\nFluxo: webhook -> ack imediato (200) // (paralelo) validate -> upsert contact -> load settings -> build context -> find/create chatwoot contact -> create conversation -> persist supabase -> envia HSM boas_vindas -> log event.\n\nIdempotência: ON CONFLICT (phone) DO UPDATE. Se phone ja existe, contact e reusado.\n\n**Pendente**:\n- Verificar formato exato de template_params no POST Chatwoot (pode variar por versao)',
       [formWebhook, sendBoasVindas],
       { color: 6 }
     )

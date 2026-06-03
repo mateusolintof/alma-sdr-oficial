@@ -50,7 +50,7 @@ Disparo: webhook Chatwoot `message_created` ou webhook form externo → `MARIANA
 
 (Detalhes técnicos em `ARCHITECTURE.md` seção 6 — aqui só a lógica funcional.)
 
-1. **HMAC do webhook** — invalida payloads não-assinados pelo Chatwoot
+1. **Sanity do account_id** — aceita apenas webhooks da account Chatwoot esperada (Chatwoot NÃO assina webhooks; proteção real = obscuridade da URL)
 2. **Kill switch global** — `ai_enabled_global=false` → Mariana 100% inativa
 3. **Workflow enabled** — flag específica por workflow
 4. **Opt-out** — `contacts.do_not_contact=true` → silêncio total
@@ -61,7 +61,6 @@ Disparo: webhook Chatwoot `message_created` ou webhook form externo → `MARIANA
    - Camada 3: sem labels `ai_disabled` / `atendimento_humano` / `agendado` (Chatwoot)
 7. **Business hours** — só relevante pra decisão de team de handoff (Marco em alça x fila)
 8. **Janela 24h Meta** — afeta apenas envio outbound (inbound sempre permitido)
-9. **Redis batching** — agrupa msgs fragmentadas (Push → Wait 3s → Get → Parse → Last → Delete)
 
 ## Comportamento por tipo de mídia
 
