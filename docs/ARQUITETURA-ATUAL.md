@@ -26,7 +26,7 @@
 ## 3. Fluxo Inbound (MARIANA_Inbound_Chatwoot) — detalhado
 
 ```
-Webhook Chatwoot → Ack 200 (paralelo) + Parse Webhook (sanity account_id; SEM HMAC)
+Webhook Chatwoot (responseMode=onReceived: 200 instantâneo, SEM node Ack 200) → Parse Webhook (sanity account_id; SEM HMAC)
   → Route by Event:
     ├─ message_created → Incoming or Outgoing?
     │   ├─ incoming → Is Audio?
@@ -40,14 +40,16 @@ Webhook Chatwoot → Ack 200 (paralelo) + Parse Webhook (sanity account_id; SEM 
     │   │           → Load Kill Switch → Load Conv State → Query Chatwoot History
     │   │           → Final Gate Decision → Block or Proceed?
     │   │               ├─ block → Log Inbound Blocked
-    │   │               └─ proceed → Upsert Contact + Conv (cria contact/conv/LEAD + msg idempotente)
-    │   │                   → Opt-out?
-    │   │                       ├─ sim → Handle Opt-out (do_not_contact + owner_flow=opt_out) → Apply Opt-out Label
-    │   │                       └─ não → Call MARIANA_Agent → Send Reply via Chatwoot
-    │   │                           → Load TTS Settings → TTS? (enable_tts + whatsapp + 40-350 chars)
-    │   │                               ├─ sim → Generate TTS (ElevenLabs) → Post Audio (attachment) → Persist Assistant Message
-    │   │                               └─ não → Persist Assistant Message
-    │   │                           → Update last_outbound_at
+    │   │               └─ proceed → Upsert Contact + Conv (contact/conv/LEAD + CLAIM da msg na metadata; SELECT sempre 1 linha c/ to_process)
+    │   │                   → To Process? (to_process==true?)
+    │   │                       ├─ não (duplicado/já processado) → Log Duplicate Skipped (events) → fim
+    │   │                       └─ sim → Opt-out?
+    │   │                           ├─ sim → Handle Opt-out (do_not_contact + owner_flow=opt_out) → Apply Opt-out Label
+    │   │                           └─ não → Call MARIANA_Agent → Send Reply via Chatwoot
+    │   │                               → Load TTS Settings → TTS? (enable_tts + whatsapp + 40-350 chars)
+    │   │                                   ├─ sim → Generate TTS (ElevenLabs) → Post Audio (attachment) → Persist Assistant Message
+    │   │                                   └─ não → Persist Assistant Message
+    │   │                               → Update last_outbound_at → Mark Processed (metadata.processed_at)
     │   └─ outgoing → Check IA Match (120s) → Human Takeover? → Flip owner_flow=human_daytime → Log
     └─ conversation_updated → Handle conversation_updated → Conv Update Side-effects
             (ai_disabled/atendimento_humano → bloqueia IA; pos_call → agenda NPS)
@@ -61,8 +63,12 @@ Webhook Chatwoot → Ack 200 (paralelo) + Parse Webhook (sanity account_id; SEM 
 5. `owner_flow` ≠ `ai_active`
 6. `do_not_contact`
 
-### Idempotência
-INSERT de mensagem (lead e assistant) tem guarda `WHERE NOT EXISTS (chatwoot_message_id)` + índice único parcial no banco → webhook duplicado é ignorado sem erro nem dupla-resposta.
+### Idempotência (two-phase claim + recuperação de falha)
+O webhook do Chatwoot é at-least-once (reenvia em timeout/falha). O Upsert faz um **claim** da mensagem do lead na coluna `messages.metadata` (jsonb): grava `claimed_at` no INSERT, e no `ON CONFLICT` só re-claima se `processed_at IS NULL` **e** o `claimed_at` for mais velho que 90s. O `SELECT` final sempre retorna 1 linha com `to_process`:
+- **mensagem nova** → `to_process=true` → processa.
+- **duplicado recém-claimed (<90s)** → `to_process=false` → `Log Duplicate Skipped` e encerra (não duplica resposta).
+- **retry após falha (claimed >90s, nunca processado)** → `to_process=true` → **reprocessa** (recuperação).
+No fim do fluxo, `Mark Processed` grava `metadata.processed_at` — só então a mensagem conta como concluída. (A `Persist Assistant Message` mantém guarda própria por `chatwoot_message_id`.)
 
 ### Mídia
 - **áudio** → Whisper transcreve.
@@ -94,7 +100,7 @@ INSERT de mensagem (lead e assistant) tem guarda `WHERE NOT EXISTS (chatwoot_mes
 
 - **list_slots** → Get FreeBusy → Compute Available Slots (cálculo real: business hours, buffer, holidays, lookahead) → Response Slots.
 - **create** → Create Event (Google Meet auto, calendar de settings) → Persist Agendamento (CTE cria lead se faltar) → Apply Label + Team (`agendado` + team Acompanhamento) → Create Pre-call Reminder (follow_up 1h antes) → confirmação (Load Conv Window → Build Confirm → free-form se dentro 24h / HSM `confirmacao_agendamento` se fora) → Log.
-- **reschedule** → deleta evento antigo + marca antigo `reschedule` → entra no fluxo create.
+- **reschedule** → Resched Get Old (`alwaysOutputData`) → **Has Old Event?** (se existe evento antigo: deleta + marca `reschedule`; se não: pula direto pro Create Event) → entra no fluxo create.
 - **cancel** → deleta evento + marca `cancelled` + owner_flow=ai_active + remove label `agendado`.
 
 ## 7. MARIANA_Followup_Scheduler (*/15min)
@@ -104,7 +110,7 @@ Compute Window 24h (texto por estágio d1/d3/d7/monthly; janela 24h; **business 
 
 ## 8. MARIANA_Inbound_Form
 
-Webhook → Ack 200 + Validate/Normalize → Upsert Contact → **Check Existing Conv** (idempotência: pula se já há conversa ativa) → Load Inbox ID → cria contato+conversa Chatwoot → Persist Conversation + Lead → Send HSM `boas_vindas_inbound` → **Gen Welcome TTS → Post Welcome Audio** → Log.
+Webhook (responseMode=onReceived, SEM Ack 200) → Validate/Normalize → Upsert Contact → **Check Existing Conv** (idempotência: pula se já há conversa ativa) → Load Inbox ID (`NULLIF(value,'')::int`) → Find/Create Chatwoot Contact → Create Conversation → **Chatwoot Conv OK?** (se `$json.id` ausente → Log Form Error e encerra; senão segue) → Persist Conversation + Lead → Send HSM `boas_vindas_inbound` → **Gen Welcome TTS → Post Welcome Audio** → Log.
 
 ## 9. Banco (Supabase) — pontos críticos
 

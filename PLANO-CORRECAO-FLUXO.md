@@ -159,5 +159,18 @@ Gotchas registrados no `AGENTS.md` (queryReplacement sempre array; nó condicion
 
 **Ainda NÃO rodou end-to-end** — os fixes são estruturais/verificados por GET, não por execução. Smoke segue pendente (autorização de dado de teste + ativação).
 
+## Fan-out de auditoria 100% (2026-06-03) — 10 subagents, 162 nodes
+
+Workflow de orquestração disparou 1 subagent por workflow (cobertura 100% confirmada). Resultado: **33 fixes determinísticos aplicados** (comma→array em quase todos os Postgres + `errorWorkflow` faltando no Error_Logger) + **2 estruturais** aplicados na hora (Inbound/Load Conv State `alwaysOutputData` — lead novo 0-linhas não zera mais o fluxo; Calendar trigger `conversation_id` deixou de ser `type:number` recebendo uuid). Sobraram propostas; tratadas no lote abaixo.
+
+## Lote pós-auditoria (2026-06-03) — aprovado pelo usuário
+
+- **Inbound / dedup opção (b): log + recuperação de falha.** Substituído o `WHERE NOT EXISTS` por **two-phase claim na `messages.metadata`** (jsonb, sem migration): `claimed_at` no INSERT; `ON CONFLICT` só re-claima se `processed_at IS NULL` e `claimed_at` > 90s atrás. Upsert agora faz `SELECT` final com `to_process` (sempre 1 linha). Novo `To Process?` (IF) → duplicado vai pra `Log Duplicate Skipped` (events); fim do fluxo grava `Mark Processed` (`metadata.processed_at`). Validado por transação `ROLLBACK` (nova→t, duplicado→f). Recupera retry após falha (>90s).
+- **Webhook convergência (Inbound + Form):** `responseMode` → `onReceived` (200 instantâneo) e **removido o node Ack 200** — alinhado ao padrão ASX; o Ack era um node a mais sem ganho (resposta incondicional). Evita timeout→retry→duplicado do Chatwoot.
+- **4 verdes:** Inbound/Upsert `chatwoot_inbox_id` → `NULLIF($4,'')::integer`; Form/Load Inbox ID → `NULLIF(value,'')::integer`; Form `neverError` coberto por nova guarda **Chatwoot Conv OK?** (se `$json.id` ausente → `Log Form Error`, não persiste nulo) — cobre também o Persist.
+- **Calendar reschedule guard:** `Resched Get Old` `alwaysOutputData` + `Has Old Event?` (sem agendamento prévio pula o delete e vai direto pro Create Event).
+
+**Recomendado NÃO aplicado (falhar alto > NULLIF):** 8 casts `::uuid` de FK obrigatória em Tool_DB/Handoff/Calendar/Opt-out — erro alto (capturado pelo errorWorkflow) é melhor que 0-linhas silencioso. Verificado sem ação: Agent/schedule_meeting (lead_id derivado interno), Chatwoot_Sync (caller passa chatwoot id), Download Audio (auth depende de runtime — ver no smoke).
+
 ## Credenciais
 Tudo em `.claude/CREDENCIAIS.md` (Supabase conn string, Chatwoot API, Meta admin, n8n API). Já validado: leitura em prod funciona; escrita exige `bypassPermissions` (motivo do restart).

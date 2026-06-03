@@ -68,6 +68,9 @@ Decisão: nomes simples (sem prefixo `mariana_`) porque o n8n da Alma é dedicad
 - **HMAC foi REMOVIDO (Chatwoot não assina webhooks). NÃO re-adicionar.** O nó é "Parse Webhook" (só sanity de `account_id`).
 - **Postgres `queryReplacement` SEMPRE em forma array** `={{ [a, b, c] }}` → vira `$1,$2,$3`. A forma `={{a}},{{b}}` resolve pra string e o n8n faz `split(',')` — **qualquer valor com vírgula** (texto livre, `response_text`, `JSON.stringify(...)`, vetor de embedding) **desalinha/estoura o bind**. (Confirmado na doc oficial n8n; foi a causa-raiz do RAG e dos INSERTs nunca rodarem.)
 - **Nó com saída condicional (Postgres 0 linhas, IF) ANTES de um LangChain Agent multiplica/zera o agente** (roda 1×/item). Garanta exatamente 1 item: `alwaysOutputData` + nó Code run-once que retorna `[{json:...}]`. Contexto lateral (RAG, facts) deve ser lido por expressão `$('Nó').all()`, NÃO ficar na linha principal do agente.
+- **Postgres que retorna 0 linhas PARA o fluxo** (os nós seguintes não rodam). É bug quando você quer continuar (ex: lead novo no Inbound → `alwaysOutputData`) e feature quando quer parar (ex: dedup). Mesmo mecanismo, contexto oposto — sempre decida qual dos dois é o caso.
+- **Webhook = `responseMode: onReceived`** (200 instantâneo, igual ASX), NÃO `responseNode`/`lastNode`. Chatwoot é at-least-once: resposta lenta → timeout → reenvio → webhook duplicado. Não precisa de node "Ack 200" a menos que vá responder condicionalmente (ex: 401).
+- **Idempotência de webhook = two-phase claim na `messages.metadata` (jsonb), sem DDL:** `claimed_at` no INSERT; `ON CONFLICT` re-claima só se `processed_at IS NULL` e `claimed_at > 90s`; `Mark Processed` grava `processed_at` no fim. Distingue duplicado (skip) de retry-após-falha (reprocessa). Valide SQL novo com transação `BEGIN; ... ROLLBACK;`.
 - IDs de workflows e credenciais n8n vivem em `.claude/CREDENCIAIS.md`.
 
 ## Instruções
