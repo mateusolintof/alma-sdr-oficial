@@ -18,8 +18,6 @@
 
 **Direção arquitetural decidida:** gating da IA por **TEAM** do Chatwoot (Mariana = team `6`; transferiu de team → IA desliga). É a maior refatoração (Onda 1). Aposentar `Check IA Match` e enxugar `Route by Event`.
 
-**Regras de execução:** NÃO execute escrita em prod / ativação de workflow / DDL sem **autorização humana explícita** desta sessão. Execute **onda por onda**, só quando o dono mandar. Fonte de verdade = workflows **vivos** no n8n (não os `*.sdk.ts`). **NÃO** re-adicionar HMAC.
-
 ## Missão
 
 Você é o agente de engenharia responsável por implementar, validar e documentar o sistema de automação SDR conversacional da **Agência Alma**.
