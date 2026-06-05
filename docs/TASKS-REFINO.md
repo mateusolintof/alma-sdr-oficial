@@ -8,16 +8,17 @@
 
 | Task | Descrição curta | Status |
 |---|---|---|
-| T1 | Remover o eco (outgoing dead-end) | 🔲 TODO |
-| T2 | Aposentar máquina `owner_flow` | 🔲 TODO |
-| T3 | Melhorar handoff (subworkflow) + desqualificado + fallback + set_label | ⛔ aguarda sub-decisão T3c (fallback prompt vs determinístico) + criar Team "Desqualificados" |
-| T4 | Enxugar `Load Conv State` (depende T2) | 🔲 TODO |
-| T5 | `conversation_created` → team 6 no nascimento | 🔲 TODO |
-| T6 | Extrator de perfil com contexto | 🔲 TODO |
-| T7 | Resumo + qualificação determinísticos (ao final) | 🔲 TODO |
-| T8 | `enrich_async` real / worker (ao final) | 🔲 TODO |
+| T1 | Remover o eco (outgoing dead-end) | ✅ FEITO |
+| T2 | Aposentar máquina `owner_flow` | ✅ FEITO (workflows; DROP da coluna = DDL pendente aprovação) |
+| T3 | Melhorar handoff (subworkflow) + desqualificado + fallback + set_label | ✅ FEITO (T3c=prompt; Desqualificados=team 9) |
+| T4 | Enxugar `Load Conv State` (depende T2) | ✅ FEITO |
+| T5 | `conversation_created` → team 6 no nascimento | ✅ FEITO (handler n8n; ⚠️ depende de `conversation_created` estar assinado no webhook) |
+| T6 | Extrator de perfil com contexto | ✅ FEITO |
+| T7 | Resumo + qualificação determinísticos (ao final) | 🟡 aguarda decisões do dono (fate do summary + rubrica de qualificação) |
+| T8 | `enrich_async` real / worker (ao final) | ⛔ aguarda decisão do dono (remover dead-path vs construir worker) |
 
 > **Regra de execução:** só iniciar após autorização do dono. Ao começar uma task → 🟡; ao concluir → ✅ + entrada no Changelog (o quê + nós/arquivos tocados + como verificou).
+> **Status de verificação (T1–T6 + cluster):** aplicado via REST + verificado por re-GET (nós/params/conexões) + SQL novo validado em `BEGIN; … ROLLBACK;`. **Pendente: teste end-to-end ao vivo** (a tabela `conversations` está vazia — fluxo ainda não processou conversa real pós-mudanças).
 
 ## ✅ Já resolvido (não vira task)
 - **Eventos extras do webhook** — dono já removeu.
@@ -74,7 +75,24 @@
 3. **Cluster T2→T3→T4** (analisar junto). Destino do desqualificado já DECIDIDO (team "Desqualificados" + registrar no banco + fallback). Sub-decisão pendente: T3c (fallback via prompt vs determinístico).
 4. (final) T7, T8.
 
+## Auditoria de coerência cross-workflow (pós-refactor) — C1–C7 ✅ FEITAS
+> Surgiram ao confrontar Inbound_Form / Followup / Calendar / Tool_Chatwoot_Sync / Tool_DB com as lógicas novas (gate por team, lead_facts, handoff). Veredito: `Tool_Chatwoot_Sync` OK (primitivo estável, sem mudança); demais tinham incoerências expostas pelo refactor.
+> **Decisão de produto do dono:** agendou → conversa muda de team (IA silenciada, Marco assume); notificação ao Marco fica para depois.
+- **C1** ✅ Calendar booking agora grava `current_team_id` (=`team_acompanhamento_id` 8) no banco via CTE data-modifying em `Persist Agendamento` (antes só movia no Chatwoot → banco divergia, quebrava o gate do Followup).
+- **C2** ✅ `Tool_DB`: removida a rota+nó `set_fact` (morto — agente não tem mais a tool; extrator determinístico é a fonte). Switch reindexado p/ 4 ações.
+- **C3** ✅ Calendar cancel devolve o team pra 6 (DB em `Cancel Mark` + Chatwoot em `Cancel Remove Label` `team_id:6`) — senão a conversa ficava presa em 8 e a Mariana muda.
+- **C4** ✅ Followup `Pick Eligible`: `pre_call_reminder`/`nps_followup` furam o gate de team (`current_team_id=6 OR tipo IN(...)`) — senão o lembrete pré-call (lead já em team 8) nunca dispararia.
+- **C5** ✅ Followup `Compute Window 24h` texto d3: "clinicas como a sua" → "negocios como o seu" (ICP niche-agnostic).
+- **C6** ✅ Inbound_Form semeia `lead_facts` (negocio=empresa[-setor], objetivo) via novo nó `Seed Form Profile` — antes os dados do form só iam pra `events` e o agente começava cego.
+- **C7** ✅ Inbound_Form atribui `team_id:6` já na criação da conversa no Chatwoot (robustez, além do handler T5).
+> Verif: re-GET de cada workflow + SQL novo validado em `BEGIN;…ROLLBACK;` (C1/C4/C6 parse OK; erros restantes eram de dados/FK com uuid fake, não sintaxe).
+
 ## Changelog (a IA registra cada task concluída aqui)
 > Formato: `YYYY-MM-DD — Tn — o que foi feito · nós/arquivos tocados · como verificou`.
 
-- _(vazio — nenhuma task iniciada; aguardando autorização do dono)_
+- **2026-06-05 — T1 — eco outgoing removido.** `Parse Webhook` (Inbound `LscWE6oIDXmHEByT`) agora dá `return []` quando `event=message_created` + `message_type=outgoing` (ECHO-DROP) → a mensagem da própria Mariana não gera mais processamento. Nó `Incoming or Outgoing?` (redundante) removido; `Route by Event[0]` religado direto a `Is Audio?`. · Verif: re-GET confirmou node ausente + ECHO-DROP no código + conexão.
+- **2026-06-05 — T6 — extrator de perfil com contexto.** Novo nó `Load Last Agent Msg` (Postgres, `alwaysOutputData`) lê a última msg `role='assistant'` da conversa; inserido entre `Call MARIANA_Agent` e `Extract Profile`; `Extract Profile.text` agora inclui "última pergunta do agente + resposta do lead" (resolve "sim" isolado). · Verif: re-GET confirmou node+conexão+texto.
+- **2026-06-05 — T5 — claim team 6 no nascimento.** `Route by Event` ganhou 4ª saída `conversation_created` → novo nó `Claim Team 6 on Create` (POST assignments team_id:6). ⚠️ Só dispara se `conversation_created` estiver assinado no webhook Chatwoot (claim reativo continua de rede). · Verif: re-GET confirmou regra+node+conexão.
+- **2026-06-05 — T2 — máquina owner_flow aposentada (6 workflows).** `owner_flow`/`ai_enabled`/`human_locked` deixaram de ser lidos/escritos: Inbound (`Upsert Contact+Conv` sem owner_flow — `default 'ai_active'` cobre; `Handle Opt-out` só `do_not_contact`+event; `Conv Update Side-effects` só `current_team_id=7`); Followup (`Pick Eligible` troca gate `owner_flow NOT IN(...)` por `current_team_id=6` + corrige bug de alias `f`→`fu`/`c`→`cc`; `Schedule Next or Close` dropa update de owner_flow + trim `$7`); Calendar (`Cancel Mark` só cancela agendamento); Form (`Persist` sem owner_flow + **adiciona `current_team_id=6`** — senão lead de form ficaria fora do gate de follow-up). Gate confirmado: `Final Gate Decision` nunca usou owner_flow (era falso-positivo `ai_enabled_global`). · Verif: re-GET (0 refs de owner_flow em todos) + SQL validado em transação. **Pendente:** DROP da coluna+enum (DDL, aprovação do dono).
+- **2026-06-05 — T4 — Load Conv State enxugado.** Query reduzida a `conv_id, current_team_id, contact_id, do_not_contact` (removidos `owner_flow, journey_started_at, ai_enabled, human_locked, user_msgs_count` — leituras mortas). · Verif: re-GET.
+- **2026-06-05 — T3 — handoff reescrito + desqualificado + set_label.** `Tool_Request_Handoff` (`fm9yChgcrPXd95e9`) virou subworkflow limpo: `On Handoff Call → Build Plan → Persist Lead State → Call Chatwoot Sync → Log Handoff Event → Done`. `Build Plan` mapeia outcome→{team, label, lead_status, event} SEM owner_flow (qualified/escalation/compliance/lead_request→team 7; **unqualified→team 9 Desqualificados**); `Persist Lead State` grava `leads.status` + `conversations.current_team_id` (RETURNING chatwoot id); `Call Chatwoot Sync` move team + label `handoff_done`+outcome + nota privada (= notificação do Marco no painel); `Log Handoff Event` loga `handoff_complete`|`disqualified`. Removidos `Load Team Setting`+`Build Plan/Update owner_flow` legado. **(c) fallback T3c=prompt:** seção "Handoff e fechamento" no `Mariana SDR Agent` — agente manda fechamento humano/contextual no mesmo turno antes do handoff (fluxo não duplica msg). **(d) set_label_and_attr:** removidos `team_id:0`/`assignee_user_id:0` (não dispara mais assignment vazio a cada label). · Verif: re-GET + SQL validado em transação.
