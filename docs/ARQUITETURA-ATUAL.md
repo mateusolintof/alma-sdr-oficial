@@ -1,5 +1,7 @@
 # Arquitetura ATUAL — Mariana (estado real)
 
+**DESATUALIZADO - NAO USAR COMO FONTE DA VERDADE**
+
 > **Descreve o fluxo como está implementado no n8n ao vivo em 2026-06-02**, após as correções base + P1–P11. NÃO é spec aspiracional. Fonte de verdade = workflows ao vivo no n8n; este doc é um retrato. IDs em `.claude/CREDENCIAIS.md`.
 
 ## 1. Visão geral

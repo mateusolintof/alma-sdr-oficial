@@ -1,5 +1,7 @@
 # ESTADO DE IMPLEMENTAÇÃO — Mariana / Agência Alma
 
+**REVISAR SE ARQUIVO CONTINUA SENDO O OFICIAL**
+
 > **Arquivo oficial e completo do que foi feito × o que está pendente.**
 > Fonte de verdade do *progresso*. Consolida `docs/BACKLOG-IMPLEMENTACAO.md` (prioridades), `docs/TASKS-REFATORACAO.md` (tarefas), `docs/ANALISE-GAPS-JORNADA.md` (diagnóstico) e `docs/MAPA-DEPARA-TEAM-GATING.md` (design do gating).
 > **Última atualização:** 2026-06-03, **após verificação ao vivo** (Supabase via psql + n8n via API). Todo ajuste daqui pra frente entra no [Changelog](#changelog).
@@ -147,12 +149,6 @@ P0 agente conversacional → P1 correção estrutural (team) → P2 observabilid
 ## Workflows tocados (todos `active=true`, verificado)
 `MARIANA_Inbound_Chatwoot` (LscWE6oIDXmHEByT) · `MARIANA_Tool_Request_Handoff` (fm9yChgcrPXd95e9) · `MARIANA_Followup_Scheduler` (FIA7Ft9fTdk8gtjv) · `MARIANA_Inbound_Form` (tZnvDD9D3zrgl7Ck) · `MARIANA_Calendar_Booker` (h61GX5RNsEnVSlQg) · `MARIANA_Agent` (0DrLHqMpX4m9dsbH) · `MARIANA_Tool_DB` (OXuKcweyFmoKLN6v) · `MARIANA_Tool_Chatwoot_Sync` · `MARIANA_Health_Check` · `MARIANA_Error_Logger`.
 
----
-
-## Próximo passo
-A estrutura está no ar e coerente; o que falta é **prova real + 5 ressalvas**. Duas frentes:
-- **Provar E2E:** mensagem real → webhook real → entrega real (dentro da janela 24h), acompanhando execução no n8n e estado no banco.
-- **Fechar ressalvas** (ordem do dono): R1.3 (takeover sync) → R3.4 (validar envio) → R2.1 (`severity`) → confirmar follow-up on/off → demais pendências por onda.
 
 ---
 
