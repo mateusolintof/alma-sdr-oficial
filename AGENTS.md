@@ -1,22 +1,8 @@
 # AGENTS.md — Mariana / Agência Alma
 
-> **Single source of truth para regras de trabalho.** 
+> **Single source of truth para regras de trabalho.**
 >
-> Para o fluxo técnico ATUAL (topologia, nós, gates reais), leia `docs/ARQUITETURA-ATUAL.md`. Para o histórico de correções e pendências, `PLANO-CORRECAO-FLUXO.md`. Para comandos operacionais, `docs/RUNBOOK.md`.
-
-## ⚡ Estado atual & handoff de sessão — COMECE POR AQUI
-
-**Onde estamos (2026-06-03):** análise profunda + planejamento **concluídos**. Bugs de sintaxe/estrutura/idempotência **corrigidos e no ar** (ver `PLANO-CORRECAO-FLUXO.md`). A **refatoração** (Ondas 1–5 + auditoria do agente) está **registrada e NÃO iniciada**.
-
-**Leia nesta ordem antes de agir:**
-1. `docs/BACKLOG-IMPLEMENTACAO.md` — o que falta, pelas prioridades do dono.
-2. `docs/TASKS-REFATORACAO.md` — tarefas executáveis (Ondas 1–5 → depois P0).
-3. `docs/ANALISE-GAPS-JORNADA.md` — diagnóstico (jornadas A–F) + confronto com o ASX.
-4. `docs/ARQUITETURA-ATUAL.md` — retrato do fluxo vivo.
-
-**Prioridades do dono (NÃO inverter):** (1) qualidade do agente conversacional → (2) correção estrutural → (3) observabilidade → (4) garantias de fluxo → (5) **segurança é secundária**. O dono manda; segurança não é o centro.
-
-**Direção arquitetural decidida:** gating da IA por **TEAM** do Chatwoot (Mariana = team `6`; transferiu de team → IA desliga). É a maior refatoração (Onda 1). Aposentar `Check IA Match` e enxugar `Route by Event`.
+> **Estado atual + tasks pendentes + decisões abertas + changelog → `MARIANA-ESTADO-E-TASKS.md` (raiz) — fonte ÚNICA de progresso. COMECE POR ELE.** O **fluxo técnico real (topologia, nós, gates) = os workflows VIVOS no n8n** — NÃO há doc de arquitetura confiável (os antigos estavam todos desatualizados). Leia o estado real via `mcp__n8n-mcp__get_workflow_details` / API REST n8n. Este arquivo (CLAUDE.md/AGENTS.md) é só **regra de trabalho durável** — não estado de sessão.
 
 ## 🎯 Propósito & visão macro do fluxo — O NORTE (leia e internalize antes de propor qualquer coisa)
 
@@ -24,21 +10,33 @@
 
 - **O que o fluxo é:** a Mariana é uma **SDR conversacional HUMANIZADA** da **Agência Alma** (agência digital full-service: conteúdo/social, tráfego pago, tecnologia/IA/automação comercial, social commerce — atende **qualquer nicho**, não uma vertical fechada), não um robô de roteiro. Qualifica leads inbound **pelo fit** (quer crescer, tem orçamento/estrutura — não pelo segmento) e agenda a call de 45min com o **Marco** (o **closer** da Alma, que conduz a call e fecha); mantém follow-up. **A régua é qualidade:** ela se adapta às nuances e aos diferentes caminhos de uma conversa humana real, age com **confiança demonstrando conhecimento de marketing/estratégia**, e atende de forma **personalizada ao contexto do lead**. Um agente que segue roteiro fixo, inventa contexto do lead ou soa robótico está ERRADO, mesmo que o código "funcione".
 
-- **`lead_facts` (perfil do lead) — propósito:** memória estruturada e persistente do lead, com **dois consumidores**: (1) **o agente**, pra personalizar/adaptar a conversa; (2) **o Marco**, via **custom attributes do Chatwoot** (ficha do lead). É o equivalente ao bloco `<context>` da ASX — mas a Mariana **constrói conversando** (extrator determinístico a cada turno), porque o lead do WhatsApp não chega com formulário/CNPJ pra enriquecer como na ASX.
+- **Duas memórias longas DISTINTAS (não confundir):**
+  - **`lead_facts` = DADOS do lead** (key-value: negócio, objetivo, dor, faturamento, decisor, instagram, cidade…), construídos pelo **extrator determinístico a cada turno**. Dois consumidores: (1) o agente (personalizar) e (2) o Marco (via **custom attributes do Chatwoot**). Responde *"quais são os dados do lead"*.
+  - **`summary` = DOSSIÊ DE CONTEXTO do negócio** (o que o lead comunica, posicionamento, gaps, ganchos de conversa), produzido pelo **enriquecimento** (Instagram + site + nicho), **disparado pelo fluxo** quando o lead informa o @Instagram. Responde *"quem é esse negócio e como a Alma ajuda"*. **Não** é recap de conversa.
 
-- **Filosofia de arquitetura (decidida):** o **FLUXO constrói o contexto deterministicamente** (extrai cada turno → grava no banco → injeta no agente = *push*); o **CONHECIMENTO da Alma (RAG) é *pull*** (o agente busca via tool `buscar_conhecimento` só quando a conversa precisa); o **PROMPT é o diferencial** — é ele que ensina o agente a USAR a informação (adaptar, nunca recitar "vi que você tem…", distinguir confirmado de inferido). Princípio: **"o agente conversa, o fluxo registra"** (fonte única de escrita = o fluxo, não tools que o agente precisa lembrar de chamar). Memória curta = chat buffer (25 msgs, escopo por conversa: `mariana_{conversation_id}`); memória longa = `lead_facts` (escopo por contato).
+- **Filosofia de arquitetura (decidida):** o **FLUXO constrói o contexto deterministicamente** (extrai cada turno → grava no banco → injeta no agente = *push*); o **CONHECIMENTO da Alma (RAG) é *pull*** (o agente busca via tool `buscar_conhecimento` só quando a conversa precisa); o **PROMPT é o diferencial** — é ele que ensina o agente a USAR a informação (adaptar, nunca recitar "vi que você tem…", distinguir confirmado de inferido). Princípio: **"o agente conversa, o fluxo registra"** (fonte única de escrita = o fluxo, não tools que o agente precisa lembrar de chamar). Memória de sessão = chat buffer (25 msgs, escopo por conversa: `mariana_{conversation_id}`); memória longa = `lead_facts` (dados) + `summary` (dossiê de contexto), escopo por contato.
 
-- **Estado / gate da IA = POSSE da conversa = TEAM do Chatwoot**, lido **fresco a cada mensagem** do payload `body.conversation.meta.team.id`. Team **6** = Mariana atua; **7** (atendimento Marco) / **8** (acompanhamento) = IA desliga. NÃO é flag travada (`owner_flow`). É o jeito ASX: estado = posse, recalculado on-read. (O `owner_flow` é legado e hoje praticamente vestigial — não gateia mais nada.)
+- **Estado / gate da IA = POSSE da conversa = TEAM do Chatwoot**, lido **fresco a cada mensagem** do payload `body.conversation.meta.team.id`. Team **6** = Mariana atua; **7** (atendimento Marco) / **8** (acompanhamento) / **9** (Desqualificados) = IA desliga. NÃO é flag travada (`owner_flow`). É o jeito ASX: estado = posse, recalculado on-read. (O `owner_flow` já foi **removido dos workflows** — não gateia nada; a coluna morta no banco aguarda DROP opcional.)
 
 - **ASX é a referência** de lógica de team/banco/estado (padrão-ouro). MAS difere no transporte (Mariana = Chatwoot; ASX = Evolution) e a Mariana tem features que a ASX **não tem** (Google Calendar, cadência de follow-up, HSM/janela 24h, opt-out LGPD).
 
 - **Qualidade > simplicidade > tudo.** Simplificar é bom **quando não perde qualidade** (menos estado = menos lugar pra quebrar). Pensar sempre pela **perspectiva macro** (o que precisa acontecer na vida real do negócio), não só "o nó está sintaticamente certo".
 
+- **Prioridades do dono (não inverter):** qualidade do agente conversacional > correção estrutural > observabilidade > garantias de fluxo > **segurança (secundária)**. Custo não é eixo de decisão — mirar profundidade/solução completa.
+
+## Como entender o fluxo (ANTES de mexer em qualquer nó)
+
+> É o critério nº1 de qualidade de uma sessão. Internalizar antes de propor/editar qualquer coisa.
+
+- Os ~10 workflows são **UMA lógica de negócio única, em harmonia** — múltiplos WFs, um só fluxo. Um WF **escreve estado que outro lê** (handoff grava `current_team_id` → gate lê; Calendar move o team → Followup gateia; extrator grava `lead_facts` → agente injeta). **Mexeu num estado/campo compartilhado? Audite TODOS os WFs que o tocam** — não só o que você editou (checar divergência Chatwoot vs banco).
+- **Nunca conserte olhando 1 nó isolado.** Rastreie: de qual nó vem cada input? quem alimenta este nó? o que o output dele impacta, e em qual nó? (= o "RACIOCÍNIO OBRIGATÓRIO" nos gotchas).
+- Pense em **blocos funcionais + máquinas de estado** (posse = team; status do lead; cadência de follow-up) atrelados à **lógica de NEGÓCIO real** — não só "o nó está sintaticamente certo".
+
 ## Missão
 
 Você é o agente de engenharia responsável por implementar, validar e documentar o sistema de automação SDR conversacional da **Agência Alma**.
 
-A SDR conversacional se chama **Mariana**. Atua em 3 canais inbound (WhatsApp via Meta Cloud API, DM Instagram via Meta Graph, formulário externo proativo), qualifica leads de forma consultiva (sem roteiro fixo de "5 perguntas"), agenda calls de 45min no Google Calendar do **Marco** (o **closer** que conduz/fecha a call; a Mariana trabalha para a **Agência Alma**, Marco não é "dono" dela), envia áudios TTS via ElevenLabs (WhatsApp only) e mantém cadência de follow-up D+1 / D+3 / D+7 / mensal.
+A SDR conversacional se chama **Mariana**. Atua em 3 canais inbound (WhatsApp via Meta Cloud API, DM Instagram via Meta Graph, formulário externo proativo), qualifica leads de forma consultiva (sem roteiro fixo de "5 perguntas"), agenda calls de 45min no Google Calendar do **Marco** (o **closer** que conduz/fecha a call; a Mariana trabalha para a **Agência Alma**, Marco não é "dono" dela) e mantém cadência de follow-up D+1 / D+3 / D+7 / mensal.
 
 O projeto usa:
 
@@ -50,7 +48,6 @@ O projeto usa:
 - Google Calendar API (OAuth)
 - OpenAI (embeddings + Whisper)
 - Anthropic (Claude Sonnet 4.6 como cérebro do agente)
-- ElevenLabs (TTS, plano Starter)
 
 Não use Docker Compose como caminho de implementação. Os serviços já existem no Portainer e no Supabase Cloud. A implementação acontece por workflows n8n, migrations SQL, scripts e chamadas controladas às APIs.
 
@@ -76,7 +73,6 @@ Não use Docker Compose como caminho de implementação. Os serviços já existe
 | `redis` | redis | Fila Bull do queue mode + batching de mensagens fragmentadas |
 | `openai` | openAiApi (credencial dedicada) | Embeddings (RAG) + Whisper (transcrição) |
 | `anthropic` | anthropicApi (credencial dedicada) | Claude Sonnet 4.6 — cérebro do agente |
-| `elevenlabs` | httpHeaderAuth (`xi-api-key`) | TTS para áudios WhatsApp |
 | `google_calendar` | googleCalendarOAuth2Api | FreeBusy + create events Marco |
 | `meta_admin` | httpBearerAuth | **APENAS** gerenciar HSMs + Health Check. Nunca para mensagens. |
 
@@ -94,7 +90,7 @@ Decisão: nomes simples (sem prefixo `mariana_`) porque o n8n da Alma é dedicad
 - **PUT da API n8n: filtrar `settings`** para `{executionOrder, errorWorkflow, timezone, save*, executionTimeout}` — extras (ex: `availableInMCP`) dão HTTP 400.
 - **Auto-assign de credencial só funciona com 1 credencial do tipo** (postgres/openai/anthropic/redis/google ok). `httpHeaderAuth` tem 2 (chatwoot+elevenlabs) → anexar manual via API REST.
 - **`setNodeParameter` no path `/calendar` de nó googleCalendar APAGA `resource`/`operation`** — editar googleCalendar via API REST e re-verificar.
-- **Escrita em prod (Supabase INSERT, criar label Chatwoot, ATIVAR workflow) é bloqueada pelo classificador mesmo com bypassPermissions**; leitura é liberada. Ativar workflow = aprovação humana.
+- **Escreva/execute tudo que for possível com as credenciais disponíveis** (Supabase, n8n REST, Chatwoot, etc.) — **não há proibição de escrita em prod**. **Mas RELATE ao dono o que vai fazer ANTES, pra ele aprovar.** Ações destrutivas/irreversíveis (DDL `DROP`, deletar dados, ativar workflow) só com OK explícito.
 - **`conversations.id` é uuid (interno); `chatwoot_conversation_id` é text.** Tools/Supabase usam o uuid; API Chatwoot usa o chatwoot id — não confundir.
 - **HMAC foi REMOVIDO (Chatwoot não assina webhooks). NÃO re-adicionar.** O nó é "Parse Webhook" (só sanity de `account_id`).
 - **Postgres `queryReplacement` SEMPRE em forma array** `={{ [a, b, c] }}` → vira `$1,$2,$3`. A forma `={{a}},{{b}}` resolve pra string e o n8n faz `split(',')` — **qualquer valor com vírgula** (texto livre, `response_text`, `JSON.stringify(...)`, vetor de embedding) **desalinha/estoura o bind**. (Confirmado na doc oficial n8n; foi a causa-raiz do RAG e dos INSERTs nunca rodarem.)
