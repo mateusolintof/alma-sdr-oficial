@@ -18,11 +18,27 @@
 
 **Direção arquitetural decidida:** gating da IA por **TEAM** do Chatwoot (Mariana = team `6`; transferiu de team → IA desliga). É a maior refatoração (Onda 1). Aposentar `Check IA Match` e enxugar `Route by Event`.
 
+## 🎯 Propósito & visão macro do fluxo — O NORTE (leia e internalize antes de propor qualquer coisa)
+
+> Esse entendimento é o critério de qualidade. Não é um robô de automação genérico — é um produto conversacional. Toda decisão técnica serve a isto:
+
+- **O que o fluxo é:** a Mariana é uma **SDR conversacional HUMANIZADA** da **Agência Alma** (agência digital full-service: conteúdo/social, tráfego pago, tecnologia/IA/automação comercial, social commerce — atende **qualquer nicho**, não uma vertical fechada), não um robô de roteiro. Qualifica leads inbound **pelo fit** (quer crescer, tem orçamento/estrutura — não pelo segmento) e agenda a call de 45min com o **Marco** (o **closer** da Alma, que conduz a call e fecha); mantém follow-up. **A régua é qualidade:** ela se adapta às nuances e aos diferentes caminhos de uma conversa humana real, age com **confiança demonstrando conhecimento de marketing/estratégia**, e atende de forma **personalizada ao contexto do lead**. Um agente que segue roteiro fixo, inventa contexto do lead ou soa robótico está ERRADO, mesmo que o código "funcione".
+
+- **`lead_facts` (perfil do lead) — propósito:** memória estruturada e persistente do lead, com **dois consumidores**: (1) **o agente**, pra personalizar/adaptar a conversa; (2) **o Marco**, via **custom attributes do Chatwoot** (ficha do lead). É o equivalente ao bloco `<context>` da ASX — mas a Mariana **constrói conversando** (extrator determinístico a cada turno), porque o lead do WhatsApp não chega com formulário/CNPJ pra enriquecer como na ASX.
+
+- **Filosofia de arquitetura (decidida):** o **FLUXO constrói o contexto deterministicamente** (extrai cada turno → grava no banco → injeta no agente = *push*); o **CONHECIMENTO da Alma (RAG) é *pull*** (o agente busca via tool `buscar_conhecimento` só quando a conversa precisa); o **PROMPT é o diferencial** — é ele que ensina o agente a USAR a informação (adaptar, nunca recitar "vi que você tem…", distinguir confirmado de inferido). Princípio: **"o agente conversa, o fluxo registra"** (fonte única de escrita = o fluxo, não tools que o agente precisa lembrar de chamar). Memória curta = chat buffer (25 msgs, escopo por conversa: `mariana_{conversation_id}`); memória longa = `lead_facts` (escopo por contato).
+
+- **Estado / gate da IA = POSSE da conversa = TEAM do Chatwoot**, lido **fresco a cada mensagem** do payload `body.conversation.meta.team.id`. Team **6** = Mariana atua; **7** (atendimento Marco) / **8** (acompanhamento) = IA desliga. NÃO é flag travada (`owner_flow`). É o jeito ASX: estado = posse, recalculado on-read. (O `owner_flow` é legado e hoje praticamente vestigial — não gateia mais nada.)
+
+- **ASX é a referência** de lógica de team/banco/estado (padrão-ouro). MAS difere no transporte (Mariana = Chatwoot; ASX = Evolution) e a Mariana tem features que a ASX **não tem** (Google Calendar, cadência de follow-up, HSM/janela 24h, opt-out LGPD).
+
+- **Qualidade > simplicidade > tudo.** Simplificar é bom **quando não perde qualidade** (menos estado = menos lugar pra quebrar). Pensar sempre pela **perspectiva macro** (o que precisa acontecer na vida real do negócio), não só "o nó está sintaticamente certo".
+
 ## Missão
 
 Você é o agente de engenharia responsável por implementar, validar e documentar o sistema de automação SDR conversacional da **Agência Alma**.
 
-A SDR conversacional se chama **Mariana**. Atua em 3 canais inbound (WhatsApp via Meta Cloud API, DM Instagram via Meta Graph, formulário externo proativo), qualifica leads com 5 perguntas, agenda calls de 45min no Google Calendar do **Marco** (único humano operador), envia áudios TTS via ElevenLabs (WhatsApp only) e mantém cadência de follow-up D+1 / D+3 / D+7 / mensal.
+A SDR conversacional se chama **Mariana**. Atua em 3 canais inbound (WhatsApp via Meta Cloud API, DM Instagram via Meta Graph, formulário externo proativo), qualifica leads de forma consultiva (sem roteiro fixo de "5 perguntas"), agenda calls de 45min no Google Calendar do **Marco** (o **closer** que conduz/fecha a call; a Mariana trabalha para a **Agência Alma**, Marco não é "dono" dela), envia áudios TTS via ElevenLabs (WhatsApp only) e mantém cadência de follow-up D+1 / D+3 / D+7 / mensal.
 
 O projeto usa:
 
@@ -73,6 +89,7 @@ Decisão: nomes simples (sem prefixo `mariana_`) porque o n8n da Alma é dedicad
 
 ## n8n — gotchas de edição (aprendidos)
 
+- **🧠 RACIOCÍNIO OBRIGATÓRIO — de qual nó vem cada variável de input?** Antes de aceitar um nó como correto, rastreie a ORIGEM de cada variável que ele consome e confira se faz sentido na lógica/objetivo. IA (incl. você) tende a NÃO raciocinar isso e deixa data-flow incoerente. Exemplo real: o `Mariana SDR Agent` lia `{{ $('On Agent Call')...message_text }}`, mas quem o alimentava (conexão main) era o `Prep Agent Input` — ou seja, o agente **pulava o próprio nó alimentador**, que ficava morto. Regra: **um nó deve consumir, em geral, a saída do nó que o alimenta** (`$json`) — se ele "pula pra trás" via `$('OutroNó')`, questione se o nó do meio existe à toa ou se a fiação está errada. Verifique `$json` vs `$('Nó')` em TODA expressão de input.
 - **n8n-mcp rejeita credencial `httpHeaderAuth`** ("does not accept credential"). Workaround: adicionar o nó sem credencial via MCP, depois anexar via API REST (`PUT /api/v1/workflows/{id}`, header `X-N8N-API-KEY`, body só `{name,nodes,connections,settings}`).
 - **PUT da API n8n: filtrar `settings`** para `{executionOrder, errorWorkflow, timezone, save*, executionTimeout}` — extras (ex: `availableInMCP`) dão HTTP 400.
 - **Auto-assign de credencial só funciona com 1 credencial do tipo** (postgres/openai/anthropic/redis/google ok). `httpHeaderAuth` tem 2 (chatwoot+elevenlabs) → anexar manual via API REST.
