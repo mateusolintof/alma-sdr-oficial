@@ -2,7 +2,7 @@
 
 > **Single source of truth para regras de trabalho.**
 >
-> O **fluxo técnico real (topologia, nós, gates) = os workflows VIVOS no n8n** (fonte da verdade do fluxo) — leia via `mcp__n8n-mcp__get_workflow_details` / API REST n8n. O **`MARIANA-PROJETO-COMPLETO.md` explica a arquitetura e a lógica de negócio** (auditado contra o estado real; se divergir do n8n, o n8n vence). Este arquivo (CLAUDE.md/AGENTS.md) é só **regra de trabalho durável** — não estado de sessão.
+> O **fluxo técnico real (topologia, nós, gates) = os workflows VIVOS no n8n** (fonte da verdade do fluxo) — leia via `mcp__n8n-mcp__get_workflow_details` / API REST n8n. O **`LOGICA-FLUXO.md` explica a arquitetura e a lógica de negócio** (auditado contra o estado real; se divergir do n8n, o n8n vence). Este arquivo (CLAUDE.md/AGENTS.md) é só **regra de trabalho durável** — não estado de sessão.
 
 ## 🎯 Propósito & visão macro do fluxo — O NORTE (leia e internalize antes de propor qualquer coisa)
 
@@ -46,8 +46,8 @@ O projeto usa:
 - Redis embarcado no n8n (batching de mensagens)
 - Meta Business APIs (WhatsApp Cloud + Instagram Graph) — acessadas **via Chatwoot**, nunca direto pelo n8n para mensagens
 - Google Calendar API (OAuth)
-- OpenAI (embeddings + Whisper)
-- Anthropic (Claude Sonnet 4.6 como cérebro do agente)
+- OpenAI (**gpt-5.4-mini = cérebro do agente** + embeddings RAG + Whisper de transcrição)
+- Anthropic (Claude Sonnet 4.6 — **síntese do dossiê no Pesquisador**, NÃO é o cérebro)
 
 Não use Docker Compose como caminho de implementação. Os serviços já existem no Portainer e no Supabase Cloud. A implementação acontece por workflows n8n, migrations SQL, scripts e chamadas controladas às APIs.
 
@@ -71,8 +71,8 @@ Não use Docker Compose como caminho de implementação. Os serviços já existe
 | `chatwoot` | httpHeaderAuth (`api_access_token`) | Único caminho de leitura/escrita Chatwoot |
 | `supabase` | postgres (session pooler 5432) | Banco de dados de negócio (contacts, conversations, messages, eventos) |
 | `redis` | redis | Fila Bull do queue mode + batching de mensagens fragmentadas |
-| `openai` | openAiApi (credencial dedicada) | Embeddings (RAG) + Whisper (transcrição) |
-| `anthropic` | anthropicApi (credencial dedicada) | Claude Sonnet 4.6 — cérebro do agente |
+| `openai` | openAiApi (credencial dedicada) | **Cérebro do agente (gpt-5.4-mini)** + Embeddings (RAG) + Whisper (transcrição) |
+| `anthropic` | anthropicApi (credencial dedicada) | Claude Sonnet 4.6 — **síntese do dossiê no Pesquisador** (não é o cérebro) |
 | `google_calendar` | googleCalendarOAuth2Api | FreeBusy + create events Marco |
 | `meta_admin` | httpBearerAuth | **APENAS** gerenciar HSMs + Health Check. Nunca para mensagens. |
 
