@@ -1,0 +1,226 @@
+# Plano — Auditoria crítica do Agent_Mariana + tools/subworkflows
+
+## Context
+
+O dono pediu uma **revisão crítica, cética e questionadora** do núcleo conversacional da Mariana — o `02_MARIANA_Agent`, as **tools** que ele expõe ao LLM e os **subworkflows** que essas tools chamam — validando cada peça contra o **objetivo/propósito** (`Logica-fluxo.md`) e contra o **contrato de montagem** (`docs/contracts/callables.md`), com critérios de aceite claros.
+
+A auditoria foi feita **workflow a workflow, nó a nó**, buscando o estado vivo no n8n (GET fresco por id) e confrontando com a régua. Os achados abaixo são **evidência citada do JSON vivo** (marcados [V]) ou **inferência** [I]. Onde um subagente fraco concluiu errado (ex.: alegar que `gpt-5.4-mini` é "typo/modelo inexistente" — é o cérebro canônico do projeto; ou chamar um `stickyNote` de "dead code" — é anotação de UI), a conclusão foi **descartada**.
+
+**Objetivo do plano:** transformar os achados num conjunto de tarefas priorizadas, cada uma com um **subagente verificador determinístico e cego** (sem o meu contexto) que tenta *refutar* que a tarefa ficou correta.
+
+---
+
+## Método (o que foi verificado)
+
+Fonte: `GET /api/v1/workflows/{id}` (n8n vivo), nomes de arquivo únicos, parse por `python3`. Workflows auditados individualmente:
+`720ctWGuuJg3EyRx` (Agent) · `tfvYiYNvLy9E2vJs` (Enrich) · `SACdvgzHgmRx8bAD` (Pesquisador) · `DB1yfnMEtFvVzeM1` (Save_Info) · `fm9yChgcrPXd95e9` (Handoff) · `vue9B9uKlP4pmFvO` (Chatwoot_Sync) · `i3taPBbO9FXre3NB` (Tool_DB) · `ZjFXkgc1khhHoUIJ` (Calendar) · flag `active` do `FIA7Ft9fTdk8gtjv` (Followup).
+
+Régua: `Logica-fluxo.md` (porquê) + `docs/contracts/callables.md` (forma do callable: trigger nomeado · 1 estilo de leitura · nó **Validate/Prep** após o trigger · `queryReplacement` array · identidade uuid→chatwoot 1×na fronteira · saída `{ok:true}`/`{ok:false,error}` · `errorWorkflow` · `events`) + padrão-ouro ASX `03-Finalize-Handoff` (nó **Validate Input** logo após o trigger).
+
+**Docs/skills consultados (versão em uso):** skill `n8n-mcp-tools-expert`; `get_node_types` p/ `toolWorkflow` v2.2 e `if` v2.3; context7 `/n8n-io/n8n-docs`. Fatos confirmados que sustentam as recomendações: (a) **`toolWorkflow` é tool que BLOQUEIA** o turno até o sub-workflow retornar o output ao agente — assíncrono só via `executeWorkflow waitForSubWorkflow:false` interno; (b) o `if` v2.3 com operador `type:"string"`/`notEmpty` e `typeValidation:"loose"` **casta `0`→`"0"` (não-vazio ⇒ TRUE)** — causa-raiz do P0-1; (c) doc de sub-workflow: inputs por campo ainda exigem que o sub-workflow "trate inconsistências/ausências" ⇒ o nó **Validate Input** é prática recomendada, não gold-plating; (d) n8n tem **human-in-the-loop / aprovação por tool de risco** ("modifying records") — governança aplicável a tools perigosas.
+
+---
+
+## Achados (por severidade, com evidência)
+
+### 🔴 P0 — Bugs de correção (quebram a lógica de negócio em produção)
+
+**P0-1 · `set_label_and_attr` corrompe team/assignee no Chatwoot.** O prompt declara essa tool como "opcional, **só marca a conversa**… **Nunca afeta a lógica**" — mas a implementação faz escrita de atribuição incondicional:
+- A tool passa **fixos** `team_id: 0, assignee_user_id: 0` (não `$fromAI`). [V]
+- No Chatwoot_Sync, `Has Assignment?` usa operador `type:"string", operation:"notEmpty"` com `typeValidation:"loose"` → `0` vira `"0"` → **não-vazio → TRUE**. [V]
+- Então `POST Assignment` envia `{team_id:0}` e `POST Set Assignee` envia `{assignee_id: (team_id==6?4:2)}` = **`assignee_id:2`** ao `/assignments`. [V]
+- **Efeito:** toda chamada "só label" dispara reatribuição de team/agente — na melhor hipótese o Chatwoot rejeita `team_id:0`, na pior reatribui a conversa ao agente 2. Contradiz o invariante "posse = team" (`maquina-de-estado.md`).
+
+**P0-2 · Enriquecimento trava permanentemente após uma falha (bug cross-workflow).** O Pesquisador faz `Claim Running` (`status='running'`) e **nunca reseta em falha**; se ele quebra no meio (Apify/Jina/Gemini timeout), o contato fica `running` pra sempre. [V] O guard do Enrich bloqueia se `status IN ('running','done')` — versão **ativa** sem janela de staleness (uma versão anterior tinha `running AND claimed_at > now()-15min`, removida). [V] ⇒ após qualquer falha, `pesquisar_perfil` **nunca mais** dispara pra aquele lead. (Achado que só aparece cruzando os dois WFs — exatamente o que `auditar-coerencia-cross-workflow` manda fazer.)
+
+**P0-3 · `schedule_followup` é um beco sem saída.** `Followup_Scheduler` (`FIA7Ft9fTdk8gtjv`) está **`active=false`**. [V] O agente semeia `follow_ups` D+1, recebe `{ok:true}`, "promete" retomar — e **nada nunca é enviado**. Some o ROI da nutrição (§3.5 da lógica).
+
+**P0-4 · `schedule_meeting` perde o e-mail do lead.** `lead_email` é coletado pelo agente e declarado no trigger do Calendar, mas **nunca é usado** (não vira convidado do evento, não entra na confirmação). [V] ⇒ o lead **não recebe convite de calendário**; só o Marco tem o evento. O prompt induz a coletar e-mail que é descartado.
+
+### 🟠 P1 — Gaps de contrato (a régua `callables.md` que o dono pediu)
+
+**P1-1 · Falta o nó "Validate Input" em 5 dos 7 callables.** Confirmado **ausente** em: Save_Info, Enrich, Handoff, Chatwoot_Sync, Tool_DB. [V] (Pesquisador tem `Build Targets`+`Score Input`; Calendar tem `Build Context`.) É a tese central do dono: inputs entram crus (sem default/normalização/validação de tipo), cada nó lê do trigger por conta própria. O padrão-ouro ASX (`Validate Input` como 1º nó pós-trigger, e todos lendo dele) não é seguido.
+
+**P1-2 · Nenhum callable retorna `{ok:false,error}` em falha de negócio.** Save_Info, Enrich, Handoff, Chatwoot_Sync, Tool_DB retornam **só `{ok:true}`**. [V] O LLM não distingue sucesso de falha → pode dizer "pronto, pesquisei seu perfil!" quando o guard rejeitou, ou "te chamo semana que vem" quando a nutrição não foi semeada. Fere a prioridade nº1 (qualidade conversacional) e a observabilidade (nº3).
+
+**P1-3 · `events` não é gravado onde a taxonomia pede.** Tool_DB não grava `followup_seeded`; Enrich não grava início/skip de enriquecimento. [V] (Handoff e Calendar gravam corretamente.) Cega o painel/health.
+
+### 🟡 P2 — Prompt ↔ implementação divergem (o agente "promete" o que o fluxo não entrega)
+
+**P2-1 · "@ ou **site**" não é suportado.** Prompt (`<abertura>`/`<instagram>`/desc. da tool) diz aceitar "@ do Instagram (ou **site**)". Mas Enrich só normaliza handle de IG e o Pesquisador (`Build Targets`) constrói `instagram.com/{handle}` — um **site puro (sem IG) é mal-tratado**. [V] O site só é lido via `externalUrl` do *perfil* de IG. ⇒ promessa do prompt sem suporte no fluxo.
+
+**P2-2 · Parâmetros mortos/extras nas tools.** `schedule_followup` passa `action:"seed_followup"` mas o Tool_DB **ignora `action`** (SQL hardcoded `tipo='d1'`). [V] `schedule_meeting` declara `lead_id` no schema mas **não passa** (vestigial) e passa `lead_email` que não é usado. [V] `set_label_and_attr` passa os `0`s nocivos (P0-1).
+
+**P2-3 · Promessa "todos os ids automáticos".** Prompt diz "conversation_id, contact_id e chatwoot_conversation_id JÁ vão em **toda** tool" — mas `salvar_info` só recebe `contact_id`, `schedule_followup` só `contact_id`, `set_label_and_attr` só `conversation_id`. [V] Inofensivo, mas impreciso.
+
+### 🔵 Consolidação Enrich × Pesquisador (pergunta explícita do dono)
+
+Fiação real (corrige a premissa do dono): **Agent → `pesquisar_perfil` → Enrich → `Fire Pesquisador` (async, `waitForSubWorkflow:false`) → Pesquisador**. O agente **não** chama o Pesquisador direto. [V] O Enrich faz 3 coisas: (1) **Normalize IG** — **duplicado** no `Build Targets` do Pesquisador; (2) **Enrich Guard** (anti-reprocesso) — sobrepõe ao `Claim Running` do Pesquisador; (3) **fronteira fire-and-forget** — o **único valor real e insubstituível** (sem ela, a tool bloquearia o turno do agente por 120–240s de Apify). ⇒ Enrich **não é puro overengineering**, mas tem redundância removível.
+**Recomendação (Opção A):** manter o Enrich como *shim* assíncrono fino (trigger→guard→fire), **remover a normalização duplicada** (deixar no Pesquisador), e **fundir o guard com o claim idempotente** resolvendo P0-2 (claim que reseta `running` velho). **Não "deletar o Enrich"** — doc-confirmado: como `toolWorkflow` bloqueia o turno, o único jeito de não travar o agente por 120–240s de Apify é o `waitForSubWorkflow:false` que vive no Enrich. Eliminá-lo exigiria bloquear o agente ou reestruturar o Pesquisador pra "claim-and-detach" (pior). Logo, **unificar = enxugar o Enrich, não removê-lo.**
+
+### 🔵 Pesquisador — cobertura (perguntas explícitas do dono)
+
+- **Escreve o summary no contato do Chatwoot?** SIM — attr `dossie` = `summary_to_save`, **e** `conversation_summaries.summary` (mesmo texto). [V]
+- **Só extrai Instagram?** NÃO — também **site** (Jina no `externalUrl`) e **visual** (Gemini). [V] (mas site só via IG — ver P2-1).
+- **Estrutura nicho/produtos/serviços?** **Parcial** — há `business`/`content_strategy`/`positioning`/`gaps_detected`, mas **não há campo dedicado de nicho nem de produtos/serviços**; ficam implícitos no `business`. [V] Enhancement possível se o dossiê/`lead_facts` devem estruturar isso.
+
+### 🔵 `salvar_info(facts)` — blob vs chaves detalhadas (pergunta explícita do dono)
+
+Hoje: `facts` (1 objeto JSON) → `jsonb_each_text($2::jsonb)` → upsert por chave `ON CONFLICT (contact_id,key)`, filtrando sentinelas ('n/a','nao'…), `confidence 0.9`. [V] Idioma Postgres limpo e atômico. **Riscos:** (a) **sem guard `JSON.parse`** — se o LLM mandar JSON **stringificado**, `JSON.stringify(facts||{})` re-encapa → `$2::jsonb` vira string escalar → `jsonb_each_text` **erra**; (b) **sem whitelist** — chave com typo é salva **e espelhada** como custom_attribute no Chatwoot (drift); (c) números viram texto; (d) sem feedback do que salvou.
+**Recomendação:** **manter o blob** (interface simples, alinhada a "o agente decide o que persistir", extensível) **e endurecê-lo** num `Validate Input`: `JSON.parse` defensivo, **whitelist** das chaves conhecidas (ignora/sinaliza desconhecidas), coerção de tipo, e retorno `{ok, saved_keys, ignored_keys}`. Melhor que explodir em 11 inputs (incharia a assinatura e tiraria flexibilidade).
+
+### 🔵 Idioma PT-BR (pergunta explícita do dono)
+
+Conteúdo de negócio (prompts, mensagens ao lead, prompt do Gemini, confirmação, msg proativa, fallback) está **100% PT-BR**. [V] Inglês só em: **nomes de nós** (convenção aceita), **slugs de label** no Chatwoot (`escalation_price`/`compliance_hold`/`lead_request`/`unqualified` vs o único PT `qualificado` → inconsistente, visível ao time humano) e **enums `event_type`** (canônicos — manter). Docs: PT-BR. ⇒ item real só os slugs de label (baixa prioridade/consistência).
+
+### 🟣 Racionalização do inventário — *precisa existir? dá pra unificar?* (lente pedida pelo dono)
+
+Distinção-chave que evita erro: **tool exposta ao LLM** (superfície do agente) **≠ subworkflow de infra** (escritor único). Reduzir a superfície do agente melhora a escolha de tool pelo LLM; a infra pode continuar.
+
+| Tool (LLM) → alvo | Veredito | Porquê |
+|---|---|---|
+| `buscar_conhecimento` (RAG) | **MANTER** | Essencial; pull de conhecimento. |
+| `salvar_info` → Save_Info | **MANTER + endurecer** | Memória do lead; blob ok, falta Validate (parse/whitelist/feedback). |
+| `pesquisar_perfil` → Enrich → Pesquisador | **MANTER, UNIFICAR (enxugar)** | Enrich vira shim async fino; remove normalização duplicada; funde guard+claim. Não deletar (async). |
+| `schedule_meeting` → Calendar | **MANTER + corrigir** | Essencial; `lead_email` descartado, `lead_id` vestigial. |
+| `request_handoff_marco` → Handoff | **MANTER + corrigir** | Essencial; ordem Persist→Sync, Validate, saída de erro. |
+| `schedule_followup` → Tool_DB | **SIMPLIFICAR + resolver beco** | `action` vestigial (multiplexer que nunca existiu) → vira single-purpose; e a nutrição está OFF (P0-3). "Tool_DB" genérico é overengineering p/ 1 ação. |
+| `set_label_and_attr` → Chatwoot_Sync | **QUESTIONÁVEL → candidato a REMOÇÃO** | É o caso que o dono levantou. Hoje: footgun (P0-1), "opcional/nunca afeta a lógica" mas reatribui team/agente. As labels que importam já saem **determinísticas** do handoff/calendar/enrich. Dar ao LLM label livre = sprawl/inconsistência sem whitelist. Por "agente conversa / fluxo injeta", rotular é decisão de **fluxo**, não de conversa. ⇒ **remover a TOOL** (e deixar label como efeito-colateral determinístico) **ou** mantê-la *labels-only + whitelist* sem team/assignee. |
+| *(infra)* `Tool_Chatwoot_Sync` | **MANTER (infra)** | Escritor único de team/label/nota; usado por handoff/calendar/inbound. Remover a *tool* `set_label` **não** remove esta infra. Corrigir gate `0` + saída de erro. |
+
+**Síntese da existência/unificação:** das 7 tools do agente → 5 mantêm, **1 unifica** (`pesquisar_perfil`: enxuga Enrich no Pesquisador), **1 simplifica** (`schedule_followup`/Tool_DB: tira o `action` morto), **1 candidata a sumir** (`set_label_and_attr`). Nenhum *subworkflow de infra* (Chatwoot_Sync) é deletado — só a superfície do LLM encolhe.
+
+---
+
+## Decisões (travadas 2026-06-09)
+
+1. `set_label_and_attr` → **REMOVER** a tool; labels viram efeito determinístico do fluxo; `Tool_Chatwoot_Sync` (infra) permanece.
+2. Enrich × Pesquisador → **manter SEPARADOS** (o boundary async justifica os dois). Não "enxugar por enxugar": foco em **qualidade/performance/correção** (P0-2 stuck-running). Normalização de IG vira **fonte única** no Pesquisador (mudança mínima, sem reorganizar topologia).
+3. Escopo → **tudo num plano só** (P0 + P1 + consolidação-correção + enhancements + idioma).
+4. `salvar_info` → **blob + Validate Input** (parse/whitelist/coerção/feedback).
+5. Followup → **gatear a tool** por ora; **ativar** o `Followup_Scheduler` = ação de prod, **só com OK explícito**.
+
+## Plano de ação (definitivo, clusters A–I)
+
+> Toda edição segue os gotchas: `queryReplacement` em array; PUT via REST filtrando `settings` p/ `{executionOrder,errorWorkflow,timezone,save*,executionTimeout}`; **fetch fresco** pós-edição (nome único); `renameNode` não atualiza `$('Nó')` em código (corrigir à mão). **Relatar antes** de ativar workflow / rodar DDL.
+
+**Cluster A — Remover `set_label_and_attr` + blindar Chatwoot_Sync** *(resolve P0-1)*
+- A1. Agent `720ctWGuuJg3EyRx`: remover o nó-tool `set_label_and_attr` e **toda** menção no system prompt (`<ferramentas>`, `<gatilhos_de_ferramenta>`, capacidade label).
+- A2. Garantir que as labels úteis ao time humano saem **determinísticas** do fluxo: handoff (`qualificado`/`handoff_done`/`unqualified`…) e calendar (`agendado`) já aplicam; conferir cobertura e, se faltar tag de estágio, aplicá-la via `Tool_Chatwoot_Sync` no ponto certo.
+- A3. `Tool_Chatwoot_Sync` `vue9B9uKlP4pmFvO`: (i) gate `Has Assignment?` → **numérico `> 0`** (não `string/notEmpty`); (ii) `POST Set Assignee` só com assignee real — substituir o hardcode `team==6?4:2` por mapa team→assignee **explícito e documentado** (quem é 2/4); (iii) **Validate Input** após o trigger; (iv) saída `{ok:false,error}`.
+
+**Cluster B — Correção Enrich/Pesquisador (separados)** *(resolve P0-2)*
+- B1. Idempotência sã: `Claim Running` do Pesquisador atômico e **auto-recuperável** — vence só se não houver `done` nem `running` fresco; `running` velho (> janela) reclaimável; em FALHA o status volta a `error`/livre (errorWorkflow dedicado ou catch). Reintroduzir a **janela de staleness** no guard do Enrich (a versão ativa perdeu).
+- B2. Enrich: **Validate Input** (todos os inputs), saída `{ok:false,error}`, `events('enrichment_started'|'enrichment_skipped')`. Normalização de IG: **fonte única no Pesquisador** (Enrich deixa de duplicar).
+
+**Cluster C — Contrato nos 5 callables** *(resolve P1-1/2/3)*
+- C1. **Validate Input** (1º nó pós-trigger; Set/Code) em Save_Info, Enrich, Handoff, Chatwoot_Sync, Tool_DB — extrai/defaulta/normaliza/valida **todos** os inputs; demais nós leem dele por nome.
+- C2. `salvar_info` (`DB1yfnMEtFvVzeM1`): Validate Input com **`JSON.parse` defensivo** (aceita objeto OU string), **whitelist** das chaves canônicas (ignora/sinaliza desconhecidas), coerção de tipo, retorno `{ok:true, saved_keys:[…], ignored_keys:[…]}`. Nota no prompt: vocabulário fixo; chave fora dele é ignorada.
+- C3. `{ok:false,error}` em falha de negócio nos 5 (o LLM lê o resultado e ajusta a fala).
+- C4. `events` faltantes: `followup_seeded` (Tool_DB), `enrichment_*` (Enrich).
+
+**Cluster D — Calendar** *(resolve P0-4 + input vestigial)*
+- D1. `ZjFXkgc1khhHoUIJ`: usar `lead_email` como **convidado** do evento (convite real). Aceite: com e-mail, o lead é attendee.
+- D2. `lead_id`: o agente passa OU remover do schema (hoje declarado e não-passado; Calendar resolve lead por `conversation_id`).
+
+**Cluster E — Ordem do Handoff** *(resolve risco de divergência)*
+- E1. `fm9yChgcrPXd95e9`: reordenar para **Build Plan → Persist Lead State → Call Chatwoot Sync → Log** (DB primeiro = gate fail-safe).
+
+**Cluster F — Followup** *(resolve P0-3)*
+- F1. Gatear `schedule_followup` enquanto `FIA7Ft9fTdk8gtjv` está `active=false`: ajustar `<gatilhos>`/`<qualificacao>` pra **não prometer** retomada automática (encerrar de porta aberta). Ativar o scheduler + validar cadência (D+1/D+3/D+7/mensal, janela 24h/HSM) **só com OK explícito**.
+
+**Cluster G — Prompt ↔ implementação** *(resolve P2)*
+- G1. "(ou site)": ajustar o prompt à realidade IG-primária (o suporte a site puro é I2).
+- G2. Remover params mortos (`action` em Tool_DB, `lead_id` em Calendar); corrigir "todos os ids automáticos" (listar por tool o que é auto).
+
+**Cluster H — Tool_DB simplificar** *(resolve overengineering)*
+- H1. `i3taPBbO9FXre3NB`: tirar o `action` vestigial → `schedule_followup` single-purpose; Validate Input; `{ok:false,error}`; `events('followup_seeded')` (junto de C/F).
+
+**Cluster I — Enhancements (qualidade) + idioma**
+- I1. Estruturar **nicho/produtos/serviços** no `Dossier Schema` do Pesquisador (+ espelhar em `lead_facts`, ex.: `nicho`, `produtos`). Eleva o dossiê do Marco e a personalização.
+- I2. (opcional) suportar **site puro** como input de pesquisa (Build Targets aceitar URL de site sem IG).
+- I3. Idioma: decidir slugs de label PT-BR vs documentá-los como chaves EN (enums `event_type` permanecem canônicos).
+
+---
+
+## Subagentes verificadores determinísticos (cegos, anti-confirmação)
+
+> **Regra:** cada verificador recebe **só** o id do workflow, os **critérios de aceite binários** e as **perguntas céticas** — **nunca** o meu contexto, nem "a tarefa foi feita". Deve **buscar fresco** (`GET .../workflows/{id}`, nome único), julgar de forma independente e **tentar refutar**. Saída: PASS/FAIL por critério, com citação do JSON. (Padrão `n8n-verificacao-fetch-fresh` + `verificar-antes-de-afirmar`.)
+
+**Prompt-base (idêntico p/ todos; trocar só o bloco ALVO/CRITÉRIOS/CÉTICAS):**
+> "Você é um auditor cético e independente. NÃO sei se a mudança abaixo foi feita corretamente — sua missão é **tentar provar que está ERRADA**. Busque o(s) workflow(s) fresco via `GET https://alma.n8n.almaconvert.com.br/api/v1/workflows/{id}` (key em `.claude/CREDENCIAIS.md`, header `X-N8N-API-KEY`), nome de arquivo único, parse com `python3`. Para cada CRITÉRIO devolva PASS/FAIL **com citação literal do JSON** (nó+expressão). Responda também cada PERGUNTA CÉTICA. Liste o que NÃO conseguiu verificar. Não confie em nome de nó nem em comentário — confie na fiação e nas expressões. Marque [VERIFICADO: citado] vs [INFERIDO]."
+
+**V-A · Remoção do set_label + Chatwoot_Sync** — Alvo: `720ctWGuuJg3EyRx`, `vue9B9uKlP4pmFvO`.
+- Critérios: (1) em 720 não há nó `toolWorkflow` chamado `set_label_and_attr` nem tool do agente apontando p/ `vue9B9uKlP4pmFvO`; (2) o `systemMessage` de 720 não contém `set_label` nem instrução de o agente aplicar label; (3) em `vue9B9uKlP4pmFvO`, `Has Assignment?` compara **numérico `>0`** (não `string/notEmpty`); (4) com `team_id` 0/null/"" **e** `assignee_user_id` 0/null/"", **nenhum** POST a `/assignments` é emitido (trace todos os caminhos); (5) há saída `{ok:false,error}`.
+- Céticas: team_id `"0"` (string) ainda barra? `POST Set Assignee` dispara com assignee derivado de 0? sobrou menção órfã a label no prompt? as labels que o time humano filtra ainda saem de algum nó determinístico (handoff/calendar)? cite.
+
+**V-B · Idempotência Enrich/Pesquisador** — Alvo: `tfvYiYNvLy9E2vJs`, `SACdvgzHgmRx8bAD`.
+- Critérios: (1) em falha de qualquer nó do Pesquisador, `enriquecimento.status` deixa de ficar `running` (cite o mecanismo); (2) o claim/guard permite re-disparo quando há `running` mais velho que a janela (cite SQL+janela); (3) contato `status='running'` com `claimed_at` antigo **não** fica bloqueado pra sempre; (4) Enrich tem Validate Input e `{ok:false,error}`.
+- Céticas: 2 disparos simultâneos pro mesmo contato — os dois passam (race)? se o Pesquisador morre no timeout do Apify, o próximo `pesquisar_perfil` re-dispara? cite. a normalização de IG está em **um** lugar só? guard com 0 linhas para o fluxo onde deveria seguir?
+
+**V-C · Validate Input + {ok:false} + events + salvar_info** — Alvo: `DB1yfnMEtFvVzeM1`, `tfvYiYNvLy9E2vJs`, `fm9yChgcrPXd95e9`, `vue9B9uKlP4pmFvO`, `i3taPBbO9FXre3NB`.
+- Critérios (por workflow): (1) o 1º nó após o trigger é Validate/Prep (Set/Code) que referencia **todos** os inputs declarados, e os nós a jusante leem **dele** (não do trigger direto); (2) existe `{ok:false,error}` num caminho de falha; (3) **salvar_info:** `facts` como **string** JSON não quebra (parse defensivo); chave fora da whitelist (ex.: `negocii`) **não** é gravada nem espelhada no Chatwoot; o retorno traz `saved_keys`/`ignored_keys`; (4) `followup_seeded` (Tool_DB) e `enrichment_*` (Enrich) são gravados em `events`.
+- Céticas: o Validate cobre TODOS os inputs (cite os que faltam)? `faturamento` numérico é coerido p/ número ou vira texto? `facts={}` retorna honesto (`saved_keys:[]`)? a whitelist está sincronizada com o vocabulário do prompt?
+
+**V-D · Calendar** — Alvo: `ZjFXkgc1khhHoUIJ`.
+- Critérios: (1) no path `create` com `lead_email` presente, o nó googleCalendar inclui o lead como **attendee** (cite o param); (2) nenhum input declarado fica sem uso (`lead_id` resolvido ou removido); (3) a confirmação ao lead é PT-BR e sai do **fluxo**.
+- Céticas: sem e-mail o create ainda funciona? o convite vai pro lead E pro Marco? duração 45min/Meet/timezone corretos?
+
+**V-E · Ordem do Handoff** — Alvo: `fm9yChgcrPXd95e9`.
+- Critérios: connections = `Build Plan → Persist Lead State → Call Chatwoot Sync → Log → Done` (Persist **antes** do Sync); `leads.status` + `conversations.current_team_id` gravados antes do Sync.
+- Céticas: se o Sync falhar, o DB já reflete a posse (gate fail-safe)? Persist com 0 linhas para o fluxo antes do Sync? o mapa outcome→team/status bate com `maquina-de-estado.md`?
+
+**V-F · Followup gate** — Alvo: `720ctWGuuJg3EyRx`, `i3taPBbO9FXre3NB`, `FIA7Ft9fTdk8gtjv`.
+- Critérios: ou (a) `FIA7…` `active=true` + cadência/janela validadas, ou (b) o prompt **não** promete retomada automática e/ou a tool sinaliza no-op. Proibido "promessa sem entrega".
+- Céticas: o agente diz "te chamo semana que vem" e nada dispara? se ativaram o scheduler, janela 24h/HSM e gate team=6 corretos?
+
+**V-G · Prompt ↔ implementação** — Alvo: `720ctWGuuJg3EyRx` + schemas das tools.
+- Critérios: cada afirmação do prompt sobre uma tool corresponde ao schema real (inputs; "(ou site)" realista; "ids automáticos" preciso; sem param morto `action`/`lead_id`).
+- Céticas: sobra promessa no prompt sem suporte no fluxo? algum input declarado numa tool não é passado nem usado?
+
+**V-H · Tool_DB** — Alvo: `i3taPBbO9FXre3NB`.
+- Critérios: sem `action` vestigial (ou multiplexer real); Validate Input; `{ok:false,error}`; `events('followup_seeded')`; seed D+1 correto (`due_at`, `tipo`, dedup).
+- Céticas: 0-row do `INSERT…SELECT` reporta honestamente? a dedup cobre d1/d3/d7/mensal?
+
+**V-I · Enhancements/idioma** — Alvo: `SACdvgzHgmRx8bAD` + schema.
+- Critérios: dossiê tem campos de **nicho/produtos**; (se feito) site puro suportado; decisão de idioma de label aplicada/documentada.
+- Céticas: a síntese preenche nicho/produtos **só com âncora real** (anti-alucinação)? site puro não quebra o `Build Targets`?
+
+**V-X · Coerência cross-workflow (rodar por último)** — Alvo: TODOS. Verifica que o estado compartilhado é escrito/lido consistente em todos os WFs que o tocam, sem divergência Chatwoot×DB: `conversations.current_team_id` (quem escreve vs quem lê no gate), `enriquecimento.status`, `lead_facts`↔custom_attributes, `conversation_summaries.summary`↔attr `dossie`. Céticas: existe caminho que move team no Chatwoot sem `UPDATE current_team_id` (ou vice-versa)? algum WF lê `meta.team.id` do payload no gate (proibido)?
+
+---
+
+## Verificação end-to-end (como provar)
+
+- **Estática:** verificadores cegos por workflow (acima) + re-fetch fresco pós-edição.
+- **Dinâmica:** `execute_workflow`/execução real de cada callable com payloads de borda (facts stringificado; só-label; outcome desconhecido; contato preso em `running`; e-mail presente) e inspeção de `events`/Chatwoot/Supabase.
+- **Conversacional:** rodar o agente num caso real (lead dá @, qualifica, agenda) e conferir que cada tool reporta resultado fiel e o estado (team/lead_facts/agendamento) bate.
+
+---
+
+## Changelog & Status (persiste entre sessões)
+
+> **Por que existe:** este plano é longo e roda em **várias sessões**. Este bloco é a **memória de execução** — cada sessão lê o status aqui ANTES de agir e atualiza ao terminar, pra não reprocessar nem perder contexto/qualidade. Mantém a régua: nunca "re-corrigir o que já está certo" ([[n8n-verificacao-fetch-fresh]]); separar fato verificado de inferência ([[verificar-antes-de-afirmar]]).
+>
+> **🔁 Passo 0 (1ª sessão de execução, antes de qualquer edição de workflow):** copiar este plano para **`docs/PLANO-AUDITORIA-AGENT.md`** no repo e versionar (commit). A partir daí, o doc do repo é a fonte durável; o arquivo de plano de sessão é descartável.
+>
+> **Protocolo por sessão:** (1) ler a Tabela de status; (2) pegar o próximo cluster não-DONE (respeitando dependências: B antes de F/H no que toca idempotência; X por último); (3) implementar; (4) rodar o **verificador cego** correspondente (V-*) e **colar o veredito** no Log; (5) atualizar status; (6) ao fechar um cluster, refletir a divergência resolvida em **`PONTOS-DE-ATENCAO.md`** (convenção do projeto) e **commit**. Ações de prod (ativar workflow, DDL) só com **OK explícito** do dono.
+
+### Tabela de status
+| Cluster | Escopo | Status | Verificador | Sessão/data |
+|---|---|---|---|---|
+| A | Remover `set_label_and_attr` + blindar Chatwoot_Sync | ⬜ TODO | V-A | — |
+| B | Idempotência Enrich/Pesquisador (stuck-running) | ⬜ TODO | V-B | — |
+| C | Validate Input + `{ok:false}` + events + salvar_info | ⬜ TODO | V-C | — |
+| D | Calendar (e-mail convidado / lead_id) | ⬜ TODO | V-D | — |
+| E | Ordem do Handoff (Persist→Sync) | ⬜ TODO | V-E | — |
+| F | Followup gate | ⬜ TODO | V-F | — |
+| G | Prompt ↔ implementação | ⬜ TODO | V-G | — |
+| H | Tool_DB simplificar (`action` morto) | ⬜ TODO | V-H | — |
+| I | Enhancements (nicho/produtos) + idioma | ⬜ TODO | V-I | — |
+| X | Coerência cross-workflow (rodar por último) | ⬜ TODO | V-X | — |
+
+Legenda: ⬜ TODO · 🟨 EM ANDAMENTO · ✅ DONE (verificador PASS, citado) · ⛔ BLOQUEADO (precisa OK/decisão do dono).
+
+### Log de sessões
+- **2026-06-09 — Auditoria + plano (sessão atual).** Levantamento **nó-a-nó** dos 8 workflows (Agent `720ctWGuuJg3EyRx` + 7 callables) via fetch fresco do n8n vivo; achados P0/P1/P2 + racionalização do inventário de tools; mecânica do bug `team_id=0` verificada ponta-a-ponta; docs/skills consultados (n8n `toolWorkflow` v2.2 bloqueia turno; `if` v2.3 casta `0`→`"0"`). **Decisões travadas:** set_label removido · Enrich/Pesquisador separados (sem enxugar por enxugar) · escopo total · salvar_info blob+Validate · followup gateado. **Nenhuma edição de workflow feita ainda.** Próximo: Passo 0 (persistir no repo) → Cluster A.
