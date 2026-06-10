@@ -8,6 +8,17 @@
 
 ## Abertos
 
+### [2026-06-10] V-X — divergências de coerência cross-workflow (read-only, 10 WFs)
+
+> A espinha está coerente (gate lê DB, posse nos dois lados, lead_facts↔attrs, summary↔dossie, taxonomia de events). Achados remanescentes, por severidade:
+
+- **D-1 (ALTA, arquitetural — verificar em RUNTIME):** o Inbound (`Resolve State`) faz `current_team_id = COALESCE($9, stored, 6)` onde `$9 = team_id_payload` (de `conv.meta.team.id`) — **o payload do Chatwoot sobrescreve o `current_team_id` do DB a cada `message_created`**. É o espelhamento Chatwoot→DB e está **correto SE** `meta.team` vier sempre populado/autoritativo. **Risco:** se algum `message_created` trouxer `meta.team` ausente/defasado/default, corrompe o gate da IA (auto-cura via `Sync Team` no `conversation_updated`, mas há janela). **Ação:** capturar um webhook real e confirmar que `meta.team` vem certo em toda mensagem — só isso fecha como PASS/FAIL. Não editar antes de saber.
+- **D-2 (MÉDIA — coerência de padrão):** o **Calendar** move o team no **Chatwoot ANTES do DB** (`Apply Label + Team` → `Set Team Cache`), ordem **oposta** ao Handoff (DB-first = fail-safe, padrão do Cluster E). Se o passo de DB falhar após o Chatwoot OK, o gate fica defasado (IA responde lead já agendado) até auto-cura pelo Inbound. **Ação:** reordenar Calendar p/ DB-first (create e cancel), espelhando o Handoff.
+- **D-4 (MÉDIA — durabilidade):** `enriquecimento` pode ficar órfão em `status='running'` (Pesquisador não grava `'error'` nem tem error-output); falha entre `Claim Running` e `Save Dossier`/`Save Partial` trava 15min até a janela de staleness do `Enrich Guard` auto-curar. **Ação:** error-workflow/catch no Pesquisador que reseta `status='error'` (retry imediato em vez de esperar 15min).
+- **D-5 (BAIXA):** `Save Partial` do Pesquisador grava `conversation_summaries.summary` mas **pula** `Write Contact Dossier` → Chatwoot `dossie` diverge do DB nesse branch.
+- **D-6 (BAIXA):** 3 INSERTs de `events` com `conversation_id` cru `$1::uuid` (não FK-safe) — `Inbound: Log Silent Error`, `Inbound: Log Duplicate Skipped`, `Calendar: Log Scheduled Event`. Abortariam por FK com uuid stale em vez de NULL-silenciar (padrão já aplicado nos outros 5). **Ação:** envolver em `(SELECT id FROM conversations WHERE id = NULLIF(btrim($1),'')::uuid)`.
+- **D-7 (BAIXA/observabilidade):** Calendar não emite `appointment_cancelled`/`appointment_rescheduled` (o ESTADO é escrito certo; só o event-log é cego a cancelamento/remarcação).
+
 ### [2026-06-10] Não há wiring que SETA `do_not_contact` (opt-out do lead não é capturado) — gate de reativação do Followup
 
 - **Lógica violada:** o lead pode pedir pra parar de receber mensagens; isso precisa virar `contacts.do_not_contact=true` pra ser respeitado. Hoje o flag é **lido/respeitado** em 4 lugares (Inbound `Gate`→`opt_out`, Inbound `Resolve State`, Pesquisador `Proactive Guard`, Followup `Pick Eligible`), mas **NENHUM nó o ESCREVE**.
