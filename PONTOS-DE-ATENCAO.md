@@ -44,6 +44,12 @@
 
 ## Resolvidos
 
+### [2026-06-10] Calendar: nós googleCalendar sem `resource`/`operation` (Get FreeBusy quebrava o `list_slots`) — bug PRÉ-EXISTENTE, achado por teste real
+
+- **Sintoma:** 1º teste real (`mode=list_slots`, lead sem e-mail) → execução #3066 `error` no nó **`Get FreeBusy`**: *"Calendar parameter's value is invalid. This is likely because the URL entered is incorrect"* (no `extractValue` do resourceLocator).
+- **Causa-raiz:** `Get FreeBusy` tinha `resource:'calendar'` mas **sem `operation`** → mismatch (operation caía no default global `create`), e o param `calendar` (de availability) não resolvia. `Create Event`/`Resched Delete`/`Cancel Delete` dependiam de **default implícito** de resource/operation. É o gotcha do projeto *"setNodeParameter no googleCalendar APAGA resource/operation"* de uma edição passada — confirmado: faltava em **TODOS** os snapshots, **inclusive antes** das edições desta auditoria (não foi regressão minha; o `list_slots` nunca tinha rodado, então o bug estava latente).
+- **Fix (live, REST PUT — re-verificado):** `resource`/`operation` **explícitos** nos 4 nós googleCalendar — `Get FreeBusy`=`calendar`/`availability`; `Create Event`=`event`/`create`; `Resched Delete Old` e `Cancel Delete Event`=`event`/`delete`. Minhas mudanças anteriores (attendees D1, reorder DB-first D2) intactas. **Validado em get_node_types + context7** (`/n8n-io/n8n-docs`: *"Resource: Calendar, Operation: Availability"*). Pendente confirmação end-to-end (re-teste do dono).
+
 ### [2026-06-10] V-X tail — ordem de escrita DB-first + FK-safety + durabilidade do enriquecimento (D-2, D-4, D-6)
 
 - **D-2 (Calendar DB-first):** reordenado p/ escrever o team no **DB ANTES** do Chatwoot, espelhando o Handoff (gate fail-safe). Create: `Persist → Set Team Cache(DB=8) → Apply Label+Team(Chatwoot) → ...`; Cancel: `Cancel Mark → Cancel Set Team Cache(DB=6) → Cancel Remove Label → ...`. Nenhum nó lê a saída dos nós de team (reorder seguro).
