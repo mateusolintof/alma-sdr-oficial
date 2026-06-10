@@ -4,10 +4,11 @@
 
 ## O que é
 - Um arquivo por workflow: `<nome>.json`, **normalizado** para `{ id, name, active, nodes, connections, settings }` (metadata volátil — `updatedAt`/`versionId`/`triggerCount`/`shared` — removida pra o diff não ter ruído).
+- **Companion do prompt do Agent:** `02_MARIANA_Agent.system-prompt.txt` = o `systemMessage` do nó `Mariana SDR Agent` exportado com **quebras de linha reais** (sem o marcador de expressão `=` do início). No JSON o prompt fica numa linha só (diff ruim); este `.txt` torna a iteração de prompt um **diff linha-a-linha** legível. As expressões `{{ ... }}` aparecem como estão (úteis pra revisar o data-flow).
 - É a **fonte de verdade do ESTADO** (espelho do n8n vivo). A **lógica/intenção** continua em `Logica-fluxo.md`; as **regras de montagem** em `docs/contracts/`.
 
 ## Regra de trabalho (inegociável a partir de 2026-06-10)
-**Todo PUT/edição num workflow do n8n → re-exportar + commitar este diretório no MESMO commit da mudança.** Assim o repo sempre tem o ground-truth e o diff mostra exatamente o que mudou (nó, expressão, SQL). Nunca confiar só no texto do changelog.
+**Todo PUT/edição num workflow do n8n → re-exportar + commitar este diretório no MESMO commit da mudança.** Assim o repo sempre tem o ground-truth e o diff mostra exatamente o que mudou (nó, expressão, SQL). Nunca confiar só no texto do changelog. **Se a mudança tocar o `systemMessage` do Agent, re-exportar também o `02_MARIANA_Agent.system-prompt.txt`** (pro diff de prompt ficar legível).
 
 ## Re-exportar (1 comando)
 ```bash
