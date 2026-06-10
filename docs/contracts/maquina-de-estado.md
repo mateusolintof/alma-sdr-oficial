@@ -32,4 +32,6 @@
 
 ## Eventos canônicos (`events.event_type`)
 
-`inbound_blocked` · `duplicate_webhook_skipped` · `silent_error_fallback` · `agent_failed_or_empty` · `handoff_complete` · `disqualified` · `appointment_scheduled` · `followup_seeded` · `infra_error` · `health_check`. Lista viva — manter enxuta e sem tipos órfãos.
+`inbound_blocked` · `duplicate_webhook_skipped` · `silent_error_fallback` · `handoff_complete` · `disqualified` · `appointment_scheduled` · `followup_seeded` · `followup_sent` · `followup_failed` · `enrichment_started` · `enrichment_skipped` · `enrichment_error` · `infra_error` · `health_check`. Lista viva — manter enxuta e sem tipos órfãos.
+
+> **Event-write FK-safe:** `events.conversation_id` e `events.contact_id` têm FK → resolver via subquery `(SELECT id FROM conversations/contacts WHERE id = NULLIF(btrim($n),'')::uuid)` (id stale → NULL, não aborta). `agent_failed_or_empty` é **payload-reason** do `silent_error_fallback`, não event_type. `appointment_cancelled`/`appointment_rescheduled` ainda **não** são emitidos (D-7, ver PONTOS).

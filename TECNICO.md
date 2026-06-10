@@ -26,21 +26,21 @@
 
 **Agent** — `Load Lead Facts + Summary` → `Prep Agent Input` → `Mariana SDR Agent` (LangChain). LLM OpenAI `gpt-5.4-mini`, `maxIterations` 8. Memória: Postgres Chat Memory (`mariana_{conversation_id}`, 25 turnos). RAG: `buscar_conhecimento` (PGVector sobre `rag_knowledge_base`). Tools = §5.
 
-**Calendar_Booker** — `Build Context` (config inline) → cria evento (45min, Meet) → persiste `agendamentos` + marca `leads.status='qualified'` → lembrete pré-call → move p/ team 8.
+**Calendar_Booker** — `Build Context` (config inline; valida `lead_email` → `attendees`) → cria evento (45min, Meet, **lead como convidado** via `sendUpdates:externalOnly`) → persiste `agendamentos` + `leads.status='qualified'` → **DB-first** (`Set Team Cache`=8 **antes** do Chatwoot) → lembrete pré-call. Modos `list_slots`/`create`/`reschedule`/`cancel`; os 4 nós `googleCalendar` com `resource`/`operation` explícitos.
 
-**Followup_Scheduler** — `Load Window Config` (`grace`+`business_hours` cravados) → `Pick Eligible Follow-Ups` (`FOR UPDATE SKIP LOCKED`, `current_team_id=6` ou tipos especiais) → `Compute Window 24h` → free-form (dentro) ou HSM (fora) → marca enviado → agenda próximo estágio. Liga/desliga = `active` nativo.
+**Followup_Scheduler** (**PAUSADO** = `active=false`) — `Load Window Config` → `Pick Eligible Follow-Ups` (`FOR UPDATE SKIP LOCKED`; `current_team_id=6` ou tipos especiais; **reclaim de `in_progress` órfão >30min**) → `Compute Window 24h` → free-form (dentro 24h) ou HSM (fora) → **`Send OK?`** (sucesso → marca `sent` + agenda próximo; falha → retry 3×/`failed` + `events('followup_failed')`) → cadência d1→d3→d7→monthly (×3, com teto). Liga/desliga = `active` nativo. Reativar = gate de opt-out (`do_not_contact`, ver PONTOS).
 
-**Tool_Save_Info** — `contact_id`+`facts` → upsert `lead_facts` (`ON CONFLICT (contact_id,key)`) → espelha `custom_attributes` no contato Chatwoot.
+**Tool_Save_Info** — **Validate Input** (`JSON.parse` defensivo aceita objeto OU string; whitelist 11 chaves; coerção/drop de sentinelas) → upsert `lead_facts` (`ON CONFLICT (contact_id,key)`) → espelha `custom_attributes` no contato Chatwoot → `Done` (`{ok,saved_keys,ignored_keys}`).
 
-**Tool_DB** — `On DB Tool Call` (`executeWorkflowTrigger`, inputs `action`/`contact_id`) → `Seed Followup` (INSERT `follow_ups` D+1, guard anti-duplicado) → `Done`.
+**Tool_DB** — `On DB Tool Call` (input **só `contact_id`**; `action` removido) → **Validate Input** → `Seed Followup` (**CTE 1-statement**: dedup d1/d3/d7/monthly + INSERT `follow_ups` D+1 + `events('followup_seeded')` atômico; sempre 1 linha) → `Done` (`{ok,error,seeded,already_scheduled}`).
 
-**Tool_Enrich** — `contact_id`+`conversation_id`+`instagram` → normaliza handle → guard anti-reprocesso → dispara Pesquisador (fire-and-forget).
+**Tool_Enrich** — **Validate Input** (`contact_id`+`conversation_id`+`chatwoot_conversation_id`+`instagram`) → guard anti-reprocesso (janela 15min, null-safe) → `events('enrichment_started'|'enrichment_skipped')` → dispara Pesquisador (fire-and-forget, `waitForSubWorkflow:false`). **Normalização de IG é fonte única no Pesquisador** (`Build Targets`), não aqui.
 
-**Tool_Chatwoot_Sync** — recebe `conversation_id` (uuid) → **Resolve Chatwoot Id** (SELECT, tolerante uuid|chatwoot-id) → merge de labels + atribuição team/agente + nota privada (API Chatwoot). **Writer único** de team/label/nota no Chatwoot (inbound/handoff/calendar delegam a ele).
+**Tool_Chatwoot_Sync** — **Validate Input** (6 inputs) + gate `Input Valid?` → **Resolve Chatwoot Id** (SELECT, tolerante uuid|chatwoot-id) → merge de labels + atribuição (gate **`team_id>0` numérico**; assignee honrado c/ fallback team→agente) + nota privada → `Build Response` (`{ok,error}`). **Writer único** de team/label/nota no Chatwoot (inbound/handoff/calendar delegam a ele).
 
 **Tool_Request_Handoff** — `Build Plan` (outcome → team/label/status) → `Persist Lead State` (`leads.status` + `conversations.current_team_id`) → `Call Chatwoot Sync` (passa `conversation_id` uuid) → loga evento. Map: `qualified`→7 (label `qualificado`), `lead_request`→7, `compliance`→7 (`compliance_hold`), `escalation_price`→7, `unqualified`→9.
 
-**Pesquisador** — Claim (`status='running'`) → gate de input → Apify + Jina + Gemini Vision → `Synthesize Dossier` (Claude Sonnet 4.6, temp 0) → grava `enriquecimento.dossier`/`dossier_text` + `conversation_summaries.summary` → escreve `negocio`/`instagram`/`dossie` no contato Chatwoot → Proactive Guard (`current_team_id=6` + `do_not_contact=false` + `last_inbound_at`<24h) → chama o Agent proativo. (Nó proativo aponta p/ `720ctWGuuJg3EyRx`.)
+**Pesquisador** — Claim (`status='running'`) → gate de input → Apify + Jina + Gemini Vision → `Synthesize Dossier` (Claude Sonnet 4.6, temp 0) → grava `enriquecimento.dossier`/`dossier_text` + `conversation_summaries.summary` → escreve `negocio`/`instagram`/`dossie` no contato Chatwoot → Proactive Guard (`current_team_id=6` + `do_not_contact=false` + `last_inbound_at`<24h) → chama o Agent proativo. (Nó proativo aponta p/ `720ctWGuuJg3EyRx`.) **Falha em qualquer nó de risco → `Mark Enrich Error`** (`status='error'` + `events('enrichment_error')`), via `onError:continueErrorOutput` — órfão `running` se recupera na hora.
 
 ## 3. Schema Supabase (essencial)
 
@@ -55,8 +55,7 @@
 | `leads` | qualificação (origem, status, score) |
 | `follow_ups` | fila da cadência (`tipo`, `due_at`, `status`, `template_key`, `attempt_count`) |
 | `agendamentos` | calls (evento, Meet, status) |
-| `events` | auditoria/observabilidade |
-| `assignments` | atribuição de conversa |
+| `events` | auditoria/observabilidade (taxonomia em `docs/contracts/maquina-de-estado.md`) |
 | `rag_knowledge_base` | conhecimento vetorizado (pgvector 1536, IVFFLAT cosine) |
 | `n8n_chat_histories` | buffer de memória de sessão do agente |
 
@@ -78,8 +77,8 @@
 | `schedule_meeting` | `ZjFXkgc1khhHoUIJ` | Agenda a call (→ team 8) |
 | `request_handoff_marco` | `fm9yChgcrPXd95e9` | Handoff por outcome (→ team 7/9) |
 | `schedule_followup` | `i3taPBbO9FXre3NB` | Semeia o follow-up D+1 |
-| `set_label_and_attr` | `vue9B9uKlP4pmFvO` | Aplica label / atribuição no Chatwoot |
 
+> **6 tools.** O `set_label_and_attr` (→ `vue9B9uKlP4pmFvO`) foi **REMOVIDO do Agent** (2026-06-09): labels viram efeito determinístico do fluxo. O `Tool_Chatwoot_Sync` segue como **infra** (writer único, §1/§2), não como tool do LLM. `schedule_meeting` expõe modos `list_slots`/`create`/`reschedule`/`cancel`.
 > O nome da tool que o LLM vê = **nome do node** no Agent (o `toolWorkflow` v2.2 não tem campo `name`). O `workflowId` roteia por ID — o nome do workflow alvo é irrelevante pro LLM.
 
 ## 6. Gotchas de edição n8n
@@ -91,7 +90,7 @@
 - **Postgres 0 linhas PARA o fluxo** — bug quando quer continuar, feature quando quer parar.
 - **Webhook = `responseMode: onReceived`** (Chatwoot é at-least-once).
 - **API edit + UI aberta = save da UI sobrescreve** — dar refresh sem salvar por cima.
-- **Nó `googleCalendar`:** discriminadores `resource`/`operation` default ficam OMITIDOS no JSON (o n8n preenche no runtime); o validador acusa "missing resource" como **falso-positivo** — não "consertar" à toa.
+- **Nó `googleCalendar` — `resource`/`operation` (CUIDADO, NÃO é falso-positivo cego):** se o `resource` é o **default** (`event`), omitir `operation` é ok (n8n usa `create`). **Mas se o `resource` é NÃO-default** (ex.: `calendar` para *availability*/free-busy), o **`operation` PRECISA estar explícito** — senão o operation cai no default `create`, o param `calendar` (resourceLocator) não resolve e o nó **quebra em runtime**: `"Calendar parameter's value is invalid. This is likely because the URL entered is incorrect"`. Foi a causa do erro do `Get FreeBusy`/`list_slots` (exec #3066, 2026-06-10) — latente porque o `list_slots` nunca rodara. O `setNodeParameter` no path `/calendar` **APAGA** `resource`/`operation` (ver gotcha no AGENTS.md). **Receita:** setar `resource`+`operation` **explícitos** nos 4 nós googleCalendar e editar via REST PUT + re-verificar. (Validado em `get_node_types` + context7 `/n8n-io/n8n-docs`: *Resource: Calendar, Operation: Availability*.)
 - **Verificar sempre com fetch fresco** (`GET /api/v1/workflows/{id}`, nome de arquivo único) — snapshot stale em `/tmp` engana o laudo.
 
 ## 7. Credenciais n8n (nomes canônicos)

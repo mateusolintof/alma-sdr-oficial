@@ -16,6 +16,6 @@ Todo callable tem a **mesma forma**. Sem exceção, sem "esse foi escrito de out
 
 **`Tool_Chatwoot_Sync` é o ÚNICO nó que escreve team / label / assignee / nota privada no Chatwoot.** Inbound, handoff, calendar e qualquer outro **delegam a ele** (via `executeWorkflow`), passando o que querem aplicar. Nada de chamadas `/assignments` ou `/labels` bespoke espalhadas.
 
-## Eixos que hoje divergem (e que este contrato unifica)
+## Eixos unificados (auditoria 2026-06-10)
 
-Leitura de input · modelo de id · estilo de `queryReplacement` · supressão de erro · logging de evento · shape de saída · quem fala com o Chatwoot. Auditados em 6 callables — cada um numa convenção diferente. A definição de pronto exige todos idênticos nestes eixos.
+Leitura de input · modelo de id · estilo de `queryReplacement` · supressão de erro · logging de evento · shape de saída · quem fala com o Chatwoot. Antes divergiam (cada callable numa convenção); **a auditoria A–H unificou os callables nestes eixos** (Validate Input pós-trigger · saída `{ok:false,error}` · `queryReplacement` array · event-writes FK-safe). A definição de pronto exige todos idênticos — manter assim ao montar/editar.
