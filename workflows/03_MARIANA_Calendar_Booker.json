@@ -207,11 +207,12 @@
           "id": "fgsOczEpkTqrpyU0",
           "name": "google_calendar"
         }
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
-        "jsCode": "const ctx = $('Build Context').first().json;\nconst booked = ($input.first().json.bookedSlots || []).map(function(b){ return { start: new Date(b.start).getTime(), end: new Date(b.end).getTime() }; });\nconst bh = ctx.businessHours || { start: '09:00', end: '18:00', days: [1,2,3,4,5] };\nconst dur = (ctx.durationMinutes || 45) * 60000;\nconst buf = (ctx.bufferMinutes || 15) * 60000;\nconst holidays = ctx.holidays || [];\nconst days = bh.days || [1,2,3,4,5];\nconst sh = parseInt((bh.start || '09:00').split(':')[0], 10);\nconst eh = parseInt((bh.end || '18:00').split(':')[0], 10);\nconst TZ = '-03:00';\nconst slots = [];\nconst now = Date.now();\nconst look = ctx.lookaheadDays || 5;\nfor (let d = 0; d < look && slots.length < 3; d++) {\n  const day = new Date(now + d * 86400000);\n  const y = day.getFullYear();\n  const mo = String(day.getMonth() + 1).padStart(2, '0');\n  const da = String(day.getDate()).padStart(2, '0');\n  const iso = y + '-' + mo + '-' + da;\n  if (holidays.indexOf(iso) >= 0) continue;\n  if (days.indexOf(day.getDay()) < 0) continue;\n  for (let h = sh; h <= eh - 1 && slots.length < 3; h++) {\n    const startIso = iso + 'T' + String(h).padStart(2, '0') + ':00:00' + TZ;\n    const s = new Date(startIso).getTime();\n    const e = s + dur;\n    if (s <= now + 3600000) continue;\n    const conflict = booked.some(function(b){ return (s - buf) < b.end && (e + buf) > b.start; });\n    if (conflict) continue;\n    slots.push(startIso);\n  }\n}\nreturn [{ json: { slots: slots, ctx: ctx } }];"
+        "jsCode": "const ctx = $('Build Context').first().json;\nconst booked = ($input.first().json.bookedSlots || []).map(function(b){ return { start: new Date(b.start).getTime(), end: new Date(b.end).getTime() }; });\nconst bh = ctx.businessHours || { start: '09:00', end: '18:00', days: [1,2,3,4,5] };\nconst dur = (ctx.durationMinutes || 45) * 60000;\nconst buf = (ctx.bufferMinutes || 15) * 60000;\nconst holidays = ctx.holidays || [];\nconst days = bh.days || [1,2,3,4,5];\nconst sh = parseInt((bh.start || '09:00').split(':')[0], 10);\nconst eh = parseInt((bh.end || '18:00').split(':')[0], 10);\nconst TZ = '-03:00';\nconst slots = [];\nconst fmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo', hour12: false });\nconst now = Date.now();\nconst look = ctx.lookaheadDays || 5;\nfor (let d = 0; d < look && slots.length < 3; d++) {\n  const day = new Date(now + d * 86400000);\n  const y = day.getFullYear();\n  const mo = String(day.getMonth() + 1).padStart(2, '0');\n  const da = String(day.getDate()).padStart(2, '0');\n  const iso = y + '-' + mo + '-' + da;\n  if (holidays.indexOf(iso) >= 0) continue;\n  if (days.indexOf(day.getDay()) < 0) continue;\n  for (let h = sh; h <= eh - 1 && slots.length < 3; h++) {\n    const startIso = iso + 'T' + String(h).padStart(2, '0') + ':00:00' + TZ;\n    const s = new Date(startIso).getTime();\n    const e = s + dur;\n    if (s <= now + 3600000) continue;\n    const conflict = booked.some(function(b){ return (s - buf) < b.end && (e + buf) > b.start; });\n    if (conflict) continue;\n    let label; try { label = fmt.format(new Date(startIso)); } catch (e) { label = startIso; } slots.push({ label: label, slot_iso: startIso });\n  }\n}\nreturn [{ json: { slots: slots, ctx: ctx } }];"
       },
       "id": "0d71ccea-9c40-4e38-8199-ae858d4b3f27",
       "name": "Compute Available Slots",
@@ -282,7 +283,7 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "number"
+              "type": "string"
             },
             {
               "id": "labels_add",
@@ -662,7 +663,7 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "number"
+              "type": "string"
             },
             {
               "id": "labels_add",
@@ -979,6 +980,144 @@
           "name": "supabase"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "206d57c4-0144-4648-b7da-e8696384d2fa",
+              "leftValue": "={{ $('On Calendar Tool Call').first().json.slot_iso }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cd9a2af4-5bda-4eef-bd5a-87cd988dc6af",
+      "name": "Guard Create Slot",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -576,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "9ad609ff-7065-4f70-8a3e-b0c6fa973e1d",
+              "leftValue": "={{ $('On Calendar Tool Call').first().json.slot_iso }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ab8a999f-47b3-4234-bb43-e66d000e451a",
+      "name": "Guard Resched Slot",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -576,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dd020bcf-4cc8-4a95-91b7-c5ccf8379516",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "06b1462e-29ba-477a-a8cd-dd94a03f57e4",
+              "name": "error",
+              "value": "slot_iso_required",
+              "type": "string"
+            },
+            {
+              "id": "f49e9fa0-f52e-490b-9208-d3fe6bb46d8d",
+              "name": "message",
+              "value": "Sem horario escolhido. Liste com mode=list_slots e confirme um slot_iso.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cb9711bd-d02e-454f-8854-412da03802df",
+      "name": "Response Slot Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -360,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "520a61d9-2b58-432e-af80-4bc2afa13f21",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "ec6ac80b-7764-430f-8fb8-10bff4c2f83e",
+              "name": "error",
+              "value": "mode_invalid",
+              "type": "string"
+            },
+            {
+              "id": "88c61502-acd3-4c57-b9f8-911f1999a653",
+              "name": "message",
+              "value": "Modo nao reconhecido.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0497cf84-d4e4-4880-929e-fc4e0e5f2f64",
+      "name": "Response Mode Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -976,
+        480
+      ]
     }
   ],
   "connections": {
@@ -1070,14 +1209,14 @@
         ],
         [
           {
-            "node": "Create Event",
+            "node": "Guard Create Slot",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Resched Get Old",
+            "node": "Guard Resched Slot",
             "type": "main",
             "index": 0
           }
@@ -1085,6 +1224,13 @@
         [
           {
             "node": "Cancel Get Old",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Response Mode Error",
             "type": "main",
             "index": 0
           }
@@ -1286,6 +1432,42 @@
         [
           {
             "node": "Cancel Remove Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard Create Slot": {
+      "main": [
+        [
+          {
+            "node": "Create Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Response Slot Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard Resched Slot": {
+      "main": [
+        [
+          {
+            "node": "Resched Get Old",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Response Slot Error",
             "type": "main",
             "index": 0
           }

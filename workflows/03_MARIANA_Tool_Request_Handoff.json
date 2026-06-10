@@ -93,7 +93,7 @@
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
-              "type": "number"
+              "type": "string"
             },
             {
               "id": "labels_add",

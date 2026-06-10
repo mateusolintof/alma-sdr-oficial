@@ -135,7 +135,7 @@
             {
               "id": "mode",
               "displayName": "mode",
-              "required": false,
+              "required": true,
               "defaultMatch": false,
               "display": true,
               "canBeUsedToMatch": true,
