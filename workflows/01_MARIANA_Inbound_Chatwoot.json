@@ -1,0 +1,1363 @@
+{
+  "id": "w6WRHPOamLdayxaY",
+  "name": "01_MARIANA_Inbound_Chatwoot",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mariana-inbound-chatwoot-v2",
+        "options": {}
+      },
+      "id": "f1931f8c-ea62-4bef-955e-1ad1e74aa8fe",
+      "name": "Webhook Chatwoot",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -8240,
+        80
+      ],
+      "webhookId": "b3b17849-028b-489c-80c3-1c709519c8bc"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($json.body.attachments && $json.body.attachments.length && $json.body.attachments[0].file_type) || '' }}",
+              "rightValue": "audio",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9c41c0f3-ff89-4745-b064-51518d432e22",
+      "name": "Is Audio?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -7568,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Normalize Event').first().json.body.attachments[0].data_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "41dd4c25-1113-46f3-b44d-4b12e2b5170f",
+      "name": "Download Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -7344,
+        -96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {
+          "language": "pt"
+        }
+      },
+      "id": "4657c541-f1a8-4f4f-83cd-20b824e714e5",
+      "name": "Transcribe Audio",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        -7120,
+        -96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "credentials": {
+        "openAiApi": {
+          "id": "HetgYgmjuGiu5WMU",
+          "name": "openai"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "push",
+        "list": "=mariana:batch:{{ $('Finalize Text').first().json.chatwoot_conversation_id }}",
+        "messageData": "={{ $('Finalize Text').first().json.message_text }}",
+        "tail": true
+      },
+      "id": "d0354586-aa54-43ec-8584-28e414ac619e",
+      "name": "Batch Push",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        -6672,
+        -16
+      ],
+      "credentials": {
+        "redis": {
+          "id": "rBE91EYvVz0Osv7g",
+          "name": "redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "=mariana:batch:{{ $('Finalize Text').first().json.chatwoot_conversation_id }}:token",
+        "value": "={{ $('Finalize Text').first().json.chatwoot_message_id }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 30
+      },
+      "id": "983bea3c-e5d1-43c7-80a3-b93cf3db459b",
+      "name": "Batch Set Token",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        -6448,
+        -16
+      ],
+      "credentials": {
+        "redis": {
+          "id": "rBE91EYvVz0Osv7g",
+          "name": "redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "id": "e47df1b5-a157-4c47-a53f-ad986b9ae4cd",
+      "name": "Wait 10s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -6224,
+        -16
+      ],
+      "webhookId": "ccf72283-1cf8-47b6-bd18-b5b823a5dd8f"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "propertyName": "token",
+        "key": "=mariana:batch:{{ $('Finalize Text').first().json.chatwoot_conversation_id }}:token",
+        "keyType": "string",
+        "options": {}
+      },
+      "id": "2154428a-6603-4e1f-af90-f531edc877f4",
+      "name": "Batch Get Token",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        -6000,
+        -16
+      ],
+      "credentials": {
+        "redis": {
+          "id": "rBE91EYvVz0Osv7g",
+          "name": "redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.token }}",
+              "rightValue": "={{ $('Finalize Text').first().json.chatwoot_message_id }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c1331cdf-d5a2-41d1-90b8-d2874c257b57",
+      "name": "Is Last Msg?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -5776,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "propertyName": "msgs",
+        "key": "=mariana:batch:{{ $('Finalize Text').first().json.chatwoot_conversation_id }}",
+        "keyType": "list",
+        "options": {}
+      },
+      "id": "1a2e991a-c402-4d4d-9389-6ad03359f1fb",
+      "name": "Batch Get List",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        -5552,
+        -16
+      ],
+      "credentials": {
+        "redis": {
+          "id": "rBE91EYvVz0Osv7g",
+          "name": "redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "key": "=mariana:batch:{{ $('Finalize Text').first().json.chatwoot_conversation_id }}"
+      },
+      "id": "9ee28a80-bf6c-47ef-b7eb-425d36bf702d",
+      "name": "Batch Delete",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        -5328,
+        -16
+      ],
+      "credentials": {
+        "redis": {
+          "id": "rBE91EYvVz0Osv7g",
+          "name": "redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const g = $('Finalize Text').first().json;\nconst raw = $('Batch Get List').first().json.msgs;\nconst msgs = Array.isArray(raw) ? raw : (raw ? [raw] : []);\nconst joined = msgs.filter(Boolean).join('\\n') || g.message_text;\nreturn [{ json: Object.assign({}, g, { message_text: joined }) }];"
+      },
+      "id": "557ee813-4d22-433a-9b95-0ff4139142ae",
+      "name": "Batch Aggregate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5104,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "720ctWGuuJg3EyRx",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/720ctWGuuJg3EyRx"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversation_id": "={{ $('Gate').first().json.conversation_id }}",
+            "contact_id": "={{ $('Gate').first().json.contact_id }}",
+            "message_text": "={{ $('Gate').first().json.message_text }}",
+            "channel": "={{ $('Gate').first().json.channel }}",
+            "contact_phone": "={{ $('Gate').first().json.contact_phone }}",
+            "contact_name": "={{ $('Gate').first().json.contact_name }}",
+            "chatwoot_conversation_id": "={{ $('Gate').first().json.chatwoot_conversation_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "message_text",
+              "displayName": "message_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "contact_phone",
+              "displayName": "contact_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "contact_name",
+              "displayName": "contact_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "chatwoot_conversation_id",
+              "displayName": "chatwoot_conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "8203e7d2-8793-4226-a3b6-3f1c4d65c692",
+      "name": "Call MARIANA_Agent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -3760,
+        -288
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.response_text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "78d715de-dc37-4e8a-af66-04fde643a514",
+      "name": "Has Response?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -3536,
+        -352
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = ($('Call MARIANA_Agent').first().json.response_text || '').trim();\nconst b = t.split(/\\n\\n+/).map(s=>s.trim()).filter(Boolean);\nreturn (b.length ? b : [t]).map(x => ({ json: { bubble: x } }));"
+      },
+      "id": "ef242a02-0833-4358-bf1c-100644893b6d",
+      "name": "Split Bubbles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3312,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "11175143-9d84-424b-891a-976ef40b4a54",
+      "name": "Loop Bubbles",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -3088,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "id": "dccfed58-7ee9-42c5-b6c7-c5e37bb66fee",
+      "name": "Wait Bubble",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -2496,
+        -304
+      ],
+      "webhookId": "a4b5fe38-47d4-49c8-a7f8-d79a4761635e"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://chat.almaconvert.com.br/api/v1/accounts/1/conversations/{{ $('Gate').first().json.chatwoot_conversation_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.bubble, message_type: 'outgoing' }) }}",
+        "options": {}
+      },
+      "id": "f45891db-6906-4f99-949f-f9e614f52cb2",
+      "name": "Send Bubble",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -2864,
+        -336
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.messages (conversation_id, chatwoot_message_id, role, content) SELECT (SELECT id FROM public.conversations WHERE chatwoot_conversation_id = $1::text LIMIT 1), $2::text, 'assistant', $3 WHERE NOT EXISTS (SELECT 1 FROM public.messages m WHERE m.chatwoot_message_id = $2::text);",
+        "options": {
+          "queryReplacement": "={{ [ $('Gate').first().json.chatwoot_conversation_id, $('Send Bubble').first().json.id, $('Call MARIANA_Agent').first().json.response_text ] }}"
+        }
+      },
+      "id": "b8e76230-be2e-4ace-91e8-cd78ee7beced",
+      "name": "Persist Assistant Message",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -2592,
+        -656
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.conversations SET last_outbound_at = now() WHERE chatwoot_conversation_id = $1::text;",
+        "options": {
+          "queryReplacement": "={{ [ $('Gate').first().json.chatwoot_conversation_id ] }}"
+        }
+      },
+      "id": "00eba23e-764c-4f75-8910-91e2e26300ef",
+      "name": "Update last_outbound_at",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -2288,
+        -656
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.messages SET metadata = metadata || jsonb_build_object('processed_at', now()::text) WHERE chatwoot_message_id = $1::text;",
+        "options": {
+          "queryReplacement": "={{ [ $('Gate').first().json.chatwoot_message_id ] }}"
+        }
+      },
+      "id": "4f57b471-c644-4bbd-ae11-2c3447cf092b",
+      "name": "Mark Processed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1392,
+        128
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://chat.almaconvert.com.br/api/v1/accounts/1/conversations/{{ $('Gate').first().json.chatwoot_conversation_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: 'Oi! Recebi sua mensagem 😊 Só um instante que já te respondo certinho.', message_type: 'outgoing' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "c8acf374-4892-4f1a-8239-779a8691d245",
+      "name": "Fallback Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -3232,
+        64
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, conversation_id, payload) VALUES ('silent_error_fallback', (SELECT id FROM public.conversations WHERE id = NULLIF(btrim($1),'')::uuid), jsonb_build_object('reason','agent_failed_or_empty','at',now()::text));",
+        "options": {
+          "queryReplacement": "={{ [ $('Resolve State').first().json.conversation_id ] }}"
+        }
+      },
+      "id": "ea4b2a69-a98d-4fbc-a18e-5de9fe955715",
+      "name": "Log Silent Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -2896,
+        64
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, conversation_id, payload) VALUES ('inbound_blocked', (SELECT id FROM public.conversations WHERE chatwoot_conversation_id = $1::text LIMIT 1), $2::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [ $json.chatwoot_conversation_id, JSON.stringify({ block_reason: $json.blockReason, contact_phone: $json.contact_phone }) ] }}"
+        }
+      },
+      "id": "cac1eb2e-59e5-4872-bf55-7e47ec2c48f3",
+      "name": "Log Inbound Blocked",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -3984,
+        -64
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, conversation_id, payload) VALUES ('duplicate_webhook_skipped', (SELECT id FROM public.conversations WHERE id = NULLIF(btrim($1),'')::uuid), jsonb_build_object('chatwoot_message_id', $2::text, 'at', now()::text));",
+        "options": {
+          "queryReplacement": "={{ [ $json.conversation_id, $('Gate').first().json.chatwoot_message_id ] }}"
+        }
+      },
+      "id": "474daafe-2a3e-4d33-aa86-1781e1fd3414",
+      "name": "Log Duplicate Skipped",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -3984,
+        128
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "message_created",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "message_created"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.event_type }}",
+                    "rightValue": "conversation_updated",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "conversation_updated"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c92018e3-7797-4cca-9574-eeb51e26d370",
+      "name": "Route by Event",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -7792,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Gate').first().json.needs_claim }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e4878b81-7089-4bbc-8606-bca430a2729b",
+      "name": "Needs Claim?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -4208,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item=$input.first().json; const body=item.body||{};\nconst evt=body.event; const mt=body.message_type;\nconst acc=(body.account&&body.account.id)||body.account_id;\nif(acc!=null&&String(acc)!=='1') return [];\nif(evt==='message_created'&&mt==='outgoing') return [];\nconst conv=body.conversation||(String(evt).indexOf('conversation_')===0?body:{});\nconst team=(conv.meta&&conv.meta.team)||(body.meta&&body.meta.team)||null;\nconst sender=body.sender||(body.meta&&body.meta.sender)||{};\nlet media_note='';\nconst att=(body.attachments||[])[0];\nif(att&&!body.content){const ft=att.file_type;\n if(ft==='image')media_note='[O lead enviou uma imagem. Pergunte com naturalidade sobre o que e.]';\n else if(ft==='file')media_note='[O lead enviou um documento. Pergunte do que se trata.]';\n else if(ft==='video')media_note='[O lead enviou um video. Pergunte sobre o conteudo.]';\n else if(ft==='audio'||ft==='voice')media_note='[O lead enviou um AUDIO que nao consegui transcrever. Peca para reenviar por texto.]';}\nconst channelStr=(conv.channel||'').toLowerCase();\nreturn [{json:{\n body:body, event_type:evt, message_type:mt||'',\n chatwoot_conversation_id:String((body.conversation&&body.conversation.id)||body.id||''),\n chatwoot_contact_id:String(sender.id||''),\n chatwoot_message_id:String((evt==='message_created'||evt==='message_updated')?(body.id||''):''),\n contact_phone:sender.phone_number||'', contact_name:sender.name||'',\n channel:channelStr.indexOf('instagram')>=0?'instagram':'whatsapp',\n inbox_id:(body.conversation&&body.conversation.inbox_id)||body.inbox_id||null,\n message_text:body.content||'', media_note:media_note,\n team_id_payload:(team&&team.id!=null)?Number(team.id):null\n}}];"
+      },
+      "id": "n8n-norm-001",
+      "name": "Normalize Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -8016,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const env=$('Normalize Event').first().json;\nlet transcript=''; try{const tr=$('Transcribe Audio').first().json; transcript=(tr&&(tr.text||tr.transcription))||'';}catch(e){}\nconst message_text=env.message_text||transcript||env.media_note||'';\nreturn [{json:Object.assign({},env,{message_text:message_text,transcript:transcript})}];"
+      },
+      "id": "n8n-fin-001",
+      "name": "Finalize Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -6880,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rs=$('Resolve State').first().json;\nconst env=$('Finalize Text').first().json;\nconst msg=(($('Batch Aggregate').first().json||{}).message_text)||'';\nconst team=rs.current_team_id!=null?Number(rs.current_team_id):null;\nlet blockReason=null;\nif(rs.to_process!==true) blockReason='duplicate';\nelse if(team!==6) blockReason='team_not_mariana';\nelse if(rs.do_not_contact) blockReason='opt_out';\nelse if(!msg||String(msg).trim()==='') blockReason='empty_or_sticker';\nreturn [{json:Object.assign({},env,{\n conversation_id:rs.conversation_id, contact_id:rs.contact_id,\n current_team_id:team, do_not_contact:rs.do_not_contact, to_process:rs.to_process,\n message_text:msg, needs_claim:(env.team_id_payload==null),\n blockReason:blockReason, shouldProceed:(blockReason==null)\n})}];"
+      },
+      "id": "n8n-gate-001",
+      "name": "Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -4656,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH co AS (\n  INSERT INTO public.contacts (phone, name, chatwoot_contact_id)\n  VALUES ($1, $2, NULLIF($8::text,''))\n  ON CONFLICT (phone) DO UPDATE SET name = COALESCE(EXCLUDED.name, public.contacts.name), chatwoot_contact_id = COALESCE(EXCLUDED.chatwoot_contact_id, public.contacts.chatwoot_contact_id)\n  RETURNING id, do_not_contact\n), conv AS (\n  INSERT INTO public.conversations (contact_id, chatwoot_conversation_id, chatwoot_inbox_id, channel, state, current_team_id, journey_started_at, last_inbound_at)\n  SELECT co.id, $3::text, NULLIF($4::text,'')::integer, $5, 'active', COALESCE($9::int, 6), now(), now()\n  FROM co\n  ON CONFLICT (chatwoot_conversation_id) DO UPDATE\n    SET last_inbound_at = now(),\n        turn_count = public.conversations.turn_count + 1,\n        current_team_id = COALESCE($9::int, public.conversations.current_team_id, 6)\n  RETURNING id, contact_id, current_team_id\n), lead AS (\n  INSERT INTO public.leads (contact_id, conversation_id, origem, status)\n  SELECT conv.contact_id, conv.id, CASE WHEN $5 = 'instagram' THEN 'instagram_dm' ELSE 'whatsapp_inbound' END, 'in_qualification'\n  FROM conv\n  WHERE NOT EXISTS (SELECT 1 FROM public.leads l WHERE l.conversation_id = conv.id)\n  RETURNING id\n), claim AS (\n  INSERT INTO public.messages (conversation_id, chatwoot_message_id, role, content, metadata)\n  SELECT conv.id, $6::text, 'user', $7, jsonb_build_object('claimed_at', now()::text)\n  FROM conv\n  ON CONFLICT (chatwoot_message_id) WHERE chatwoot_message_id IS NOT NULL\n  DO UPDATE SET metadata = public.messages.metadata || jsonb_build_object('claimed_at', now()::text)\n    WHERE (public.messages.metadata->>'processed_at') IS NULL\n      AND COALESCE((public.messages.metadata->>'claimed_at')::timestamptz, 'epoch'::timestamptz) < now() - interval '90 seconds'\n  RETURNING id\n)\nSELECT conv.id AS conversation_id, conv.contact_id AS contact_id, conv.current_team_id AS current_team_id,\n       co.do_not_contact AS do_not_contact, (SELECT id FROM claim) AS message_id,\n       ((SELECT id FROM claim) IS NOT NULL) AS to_process\nFROM conv, co;",
+        "options": {
+          "queryReplacement": "={{ [ $('Finalize Text').first().json.contact_phone, $('Finalize Text').first().json.contact_name, $('Finalize Text').first().json.chatwoot_conversation_id, $('Finalize Text').first().json.inbox_id, $('Finalize Text').first().json.channel, $('Finalize Text').first().json.chatwoot_message_id, $('Batch Aggregate').first().json.message_text, $('Finalize Text').first().json.chatwoot_contact_id, $('Finalize Text').first().json.team_id_payload ] }}"
+        }
+      },
+      "id": "n8n-rslv-001",
+      "name": "Resolve State",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -4880,
+        -16
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.conversations SET current_team_id = $2::int, updated_at = now() WHERE chatwoot_conversation_id = $1::text AND $2::int IS NOT NULL AND current_team_id IS DISTINCT FROM $2::int;",
+        "options": {
+          "queryReplacement": "={{ [ $('Normalize Event').first().json.chatwoot_conversation_id, $('Normalize Event').first().json.team_id_payload ] }}"
+        }
+      },
+      "id": "n8n-sync-001",
+      "name": "Sync Team",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -7568,
+        176
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.shouldProceed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n8n-proc-001",
+      "name": "Proceed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -4432,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.blockReason }}",
+              "rightValue": "duplicate",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n8n-dup-001",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -4208,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "vue9B9uKlP4pmFvO",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversation_id": "={{ $('Gate').first().json.conversation_id }}",
+            "team_id": 6,
+            "assignee_user_id": 4
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "team_id",
+              "displayName": "team_id",
+              "type": "number",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "assignee_user_id",
+              "displayName": "assignee_user_id",
+              "type": "number",
+              "required": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "n8n-claim-001",
+      "name": "Claim via Chatwoot_Sync",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -3968,
+        -560
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Chatwoot": {
+      "main": [
+        [
+          {
+            "node": "Normalize Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Event": {
+      "main": [
+        [
+          {
+            "node": "Route by Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Event": {
+      "main": [
+        [
+          {
+            "node": "Is Audio?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sync Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Audio?": {
+      "main": [
+        [
+          {
+            "node": "Download Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Finalize Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Audio": {
+      "main": [
+        [
+          {
+            "node": "Transcribe Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe Audio": {
+      "main": [
+        [
+          {
+            "node": "Finalize Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize Text": {
+      "main": [
+        [
+          {
+            "node": "Batch Push",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Push": {
+      "main": [
+        [
+          {
+            "node": "Batch Set Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Set Token": {
+      "main": [
+        [
+          {
+            "node": "Wait 10s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 10s": {
+      "main": [
+        [
+          {
+            "node": "Batch Get Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Get Token": {
+      "main": [
+        [
+          {
+            "node": "Is Last Msg?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Last Msg?": {
+      "main": [
+        [
+          {
+            "node": "Batch Get List",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Batch Get List": {
+      "main": [
+        [
+          {
+            "node": "Batch Delete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Delete": {
+      "main": [
+        [
+          {
+            "node": "Batch Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Resolve State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve State": {
+      "main": [
+        [
+          {
+            "node": "Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate": {
+      "main": [
+        [
+          {
+            "node": "Proceed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proceed?": {
+      "main": [
+        [
+          {
+            "node": "Needs Claim?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Log Duplicate Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Inbound Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Claim?": {
+      "main": [
+        [
+          {
+            "node": "Claim via Chatwoot_Sync",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call MARIANA_Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim via Chatwoot_Sync": {
+      "main": [
+        [
+          {
+            "node": "Call MARIANA_Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call MARIANA_Agent": {
+      "main": [
+        [
+          {
+            "node": "Has Response?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Response?": {
+      "main": [
+        [
+          {
+            "node": "Split Bubbles",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fallback Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Bubbles": {
+      "main": [
+        [
+          {
+            "node": "Loop Bubbles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Bubbles": {
+      "main": [
+        [
+          {
+            "node": "Persist Assistant Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Bubble",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Bubble": {
+      "main": [
+        [
+          {
+            "node": "Wait Bubble",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Bubble": {
+      "main": [
+        [
+          {
+            "node": "Loop Bubbles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Assistant Message": {
+      "main": [
+        [
+          {
+            "node": "Update last_outbound_at",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update last_outbound_at": {
+      "main": [
+        [
+          {
+            "node": "Mark Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fallback Reply": {
+      "main": [
+        [
+          {
+            "node": "Log Silent Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Silent Error": {
+      "main": [
+        [
+          {
+            "node": "Mark Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveExecutionProgress": true,
+    "errorWorkflow": "Kmdx9C76KtORuOFh",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  }
+}

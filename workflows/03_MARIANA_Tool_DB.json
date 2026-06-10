@@ -1,0 +1,146 @@
+{
+  "id": "i3taPBbO9FXre3NB",
+  "name": "03_MARIANA_Tool_DB",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "contact_id"
+            }
+          ]
+        }
+      },
+      "id": "845cdfeb-1598-4418-8296-0c7356fbfde8",
+      "name": "On DB Tool Call",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "validate-input-tooldb",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const t = $('On DB Tool Call').first().json;\nconst contact_id = String(t.contact_id == null ? '' : t.contact_id).trim();\nconst error = contact_id ? null : 'missing_contact_id';\nreturn [{ json: { contact_id, valid: error === null, error } }];"
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH input AS (\n  SELECT NULLIF(btrim($1), '') AS cid\n),\nlead AS (\n  SELECT l.id, l.conversation_id\n  FROM public.leads l, input\n  WHERE input.cid IS NOT NULL\n    AND l.contact_id = input.cid::uuid\n    AND l.conversation_id IS NOT NULL\n  ORDER BY l.created_at DESC\n  LIMIT 1\n),\nexisting AS (\n  SELECT 1\n  FROM public.follow_ups f\n  JOIN lead l ON f.conversation_id = l.conversation_id\n  WHERE f.tipo IN ('d1','d3','d7','monthly') AND f.status = 'scheduled'\n  LIMIT 1\n),\nins AS (\n  INSERT INTO public.follow_ups (lead_id, conversation_id, tipo, due_at, status, template_key)\n  SELECT l.id, l.conversation_id, 'd1', now() + interval '1 day', 'scheduled', 'followup_d1'\n  FROM lead l\n  WHERE NOT EXISTS (SELECT 1 FROM existing)\n  RETURNING id, conversation_id\n),\nev AS (\n  INSERT INTO public.events (event_type, conversation_id, contact_id, payload)\n  SELECT 'followup_seeded', ins.conversation_id, (SELECT cid::uuid FROM input),\n         jsonb_build_object('followup_id', ins.id, 'tipo', 'd1')\n  FROM ins\n  RETURNING 1\n)\nSELECT\n  EXISTS (SELECT 1 FROM lead)     AS lead_found,\n  EXISTS (SELECT 1 FROM ins)      AS seeded,\n  EXISTS (SELECT 1 FROM existing) AS already_scheduled;",
+        "options": {
+          "queryReplacement": "={{ [ $('Validate Input').first().json.contact_id ] }}"
+        }
+      },
+      "id": "615996fe-2762-4a0a-b588-8a4c0ab54524",
+      "name": "Seed Followup",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        224,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ $('Validate Input').first().json.valid && $('Seed Followup').first().json.lead_found }}"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "type": "string",
+              "value": "={{ $('Validate Input').first().json.valid ? ($('Seed Followup').first().json.lead_found ? null : 'lead_not_found') : $('Validate Input').first().json.error }}"
+            },
+            {
+              "id": "seeded",
+              "name": "seeded",
+              "type": "boolean",
+              "value": "={{ $('Seed Followup').first().json.seeded }}"
+            },
+            {
+              "id": "already",
+              "name": "already_scheduled",
+              "type": "boolean",
+              "value": "={{ $('Seed Followup').first().json.already_scheduled }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cc4d706b-bdc8-4e9f-a31b-a1b024ee3d94",
+      "name": "Done",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "On DB Tool Call": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Seed Followup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seed Followup": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Kmdx9C76KtORuOFh",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  }
+}

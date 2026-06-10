@@ -1,6 +1,6 @@
 # MARIANA — Referência Técnica
 
-> **Detalhe de IMPLEMENTAÇÃO (estado atual do n8n).** A verdade da **lógica** está em `Logica-fluxo.md`; as **divergências** fluxo×lógica em `PONTOS-DE-ATENCAO.md`. Este arquivo é só "como está montado hoje" — pode estar errado vs a lógica. Fonte de verdade do estado: os workflows vivos no n8n. As **regras de montagem** (normalização, identidade, callables, máquina de team) → `docs/contracts/`.
+> **Detalhe de IMPLEMENTAÇÃO (estado atual do n8n).** A verdade da **lógica** está em `Logica-fluxo.md`; as **divergências** fluxo×lógica em `PONTOS-DE-ATENCAO.md`. Este arquivo é só "como está montado hoje" — pode estar errado vs a lógica. Fonte de verdade do estado: os workflows vivos no n8n, **espelhados versionados em `workflows/`** (snapshot JSON diffável — re-exportar + commitar a cada PUT; ver `workflows/README.md`). As **regras de montagem** (normalização, identidade, callables, máquina de team) → `docs/contracts/`.
 
 ## 1. Inventário de workflows
 

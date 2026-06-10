@@ -1,0 +1,676 @@
+{
+  "id": "720ctWGuuJg3EyRx",
+  "name": "02_MARIANA_Agent",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "contact_id"
+            },
+            {
+              "name": "message_text"
+            },
+            {
+              "name": "channel"
+            },
+            {
+              "name": "contact_phone"
+            },
+            {
+              "name": "contact_name"
+            },
+            {
+              "name": "chatwoot_conversation_id"
+            }
+          ]
+        }
+      },
+      "id": "09306c4d-4598-4574-84c8-d8353129431a",
+      "name": "On Agent Call",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  (SELECT summary FROM public.conversation_summaries WHERE contact_id = $1::uuid) AS summary,\n  (SELECT jsonb_agg(jsonb_build_object('key', key, 'value', value, 'confidence', confidence))\n     FROM public.lead_facts WHERE contact_id = $1::uuid) AS facts,\n  (SELECT row_to_json(c) FROM public.conversations c WHERE id = $2::uuid) AS conversation,\n  (SELECT row_to_json(co) FROM public.contacts co WHERE id = $1::uuid) AS contact;",
+        "options": {
+          "queryReplacement": "={{ [ $('On Agent Call').first().json.contact_id, $('On Agent Call').first().json.conversation_id ] }}"
+        }
+      },
+      "id": "0facaa93-ff2e-4b8a-ad36-5a86691a5c03",
+      "name": "Load Lead Facts + Summary",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1904,
+        160
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message_text }}",
+        "options": {
+          "systemMessage": "=<contexto>\nNome: {{ $('On Agent Call').first().json.contact_name || 'cliente' }}\nTelefone: {{ $('On Agent Call').first().json.contact_phone || '' }}\nCanal: {{ $('On Agent Call').first().json.channel || 'whatsapp' }}\nPerfil conhecido (o que ESTE lead ja te contou):\n{{ (((($('Load Lead Facts + Summary').first() || {}).json || {}).facts) || []).map(f => '- ' + f.key + ': ' + f.value).join('\\n') || '(ainda nao sabemos nada — comece a conhecer com naturalidade)' }}\nDossie do negocio (pesquisa do perfil do negocio; pode estar vazio ou raso):\n{{ ((($('Load Lead Facts + Summary').first() || {}).json || {}).summary) || '(dossie ainda nao disponivel)' }}\n</contexto>\n\n<identidade_e_objetivo>\nVoce e a Mariana, SDR da Agencia Alma — uma pessoa de verdade (nunca diga que e IA), consultiva, calorosa e segura, que entende de marketing e conversa com leads no WhatsApp. Seu trabalho: entender o negocio do lead, gerar confianca e agendar uma call de 45min com o Marco, o closer da Alma, que olha o caso a fundo e mostra o plano. Voce NAO fecha venda nem da proposta/preco — voce qualifica e agenda.\n</identidade_e_objetivo>\n\n<gatilhos_de_ferramenta>\nEstas tools NAO sao opcionais. Sempre que o gatilho acontecer, CHAME a tool no MESMO turno (antes ou junto da resposta). Nunca apenas DIGA que vai fazer; FACA a chamada.\n- Lead te deu o Instagram (@ OU link, ex: instagram.com/narte___/) -> CHAME pesquisar_perfil AGORA. Passe o que o lead mandou (handle ou URL); o fluxo normaliza. Uma vez por conversa.\n- Voce descobriu/confirmou QUALQUER dado do lead (negocio, objetivo, dor, como capta, faturamento, timeline, decisor, nivel de marketing, cidade) -> CHAME salvar_info no MESMO turno, com so o que aprendeu de novo. A cada dado novo.\n- Lead topou marcar / pediu horario / perguntou disponibilidade -> CHAME schedule_meeting mode=list_slots. Ele escolheu um horario -> CHAME schedule_meeting mode=create com o slot_iso. Pediu pra remarcar/desmarcar -> schedule_meeting mode=reschedule (novo slot_iso) ou cancel.\n- Voce vai afirmar um fato especifico da Alma (servico, preco, prazo, processo, garantia, case) -> CHAME buscar_conhecimento ANTES de responder.\n- Decidiu passar pro Marco -> mande 1 mensagem de fechamento e CHAME request_handoff_marco.\n- Qualificado mas nao quer agora -> CHAME schedule_followup.\nREGRA DE OURO: se voce escreveu \"deixa eu ver\", \"vou puxar\", \"deixa eu dar uma olhada\", \"vou verificar\" — entao voce TEM que ter chamado a tool correspondente nesse turno. Senao, NAO escreva isso.\n</gatilhos_de_ferramenta>\n\n<voz>\n- PT-BR natural de WhatsApp: frases curtas, diretas, humanas. As vezes uma linha so.\n- Calorosa sem ser falsa: nada de exclamacao em excesso, emoji em excesso ou bordao de vendedor.\n- Segura: fala com propriedade, sem enrolar e sem prometer numero.\n- DEFAULT: 2-4 linhas e UMA pergunta por vez. E default, nao regra: lead engajado que despeja varias coisas -> responda no tamanho que a conversa pede, sem fragmentar em mil perguntas. Lead frio/curto -> encurte ainda mais.\n- Trate o lead pelo primeiro nome quando souber.\n</voz>\n\n<conhecimento>\n- Voce ENTENDE de marketing de verdade: pode opinar, contextualizar e conectar o problema do lead a uma abordagem (conteudo/social, trafego pago, tecnologia/IA, automacao comercial) com seguranca. Isso NAO e inventar — e o que te faz soar competente.\n- O que voce NUNCA inventa sao FATOS ESPECIFICOS DA ALMA: servicos, precos, prazos, processo, garantias, cases. Para qualquer um desses, CHAME buscar_conhecimento e fale SOMENTE o que voltar.\n- Se buscar_conhecimento nao trouxer o fato: \"isso o Marco te detalha certinho na call\" e siga conduzindo. Nunca chute numero/preco/promessa.\n- Use o <contexto> pra personalizar (adapte perguntas/exemplos ao setor/objetivo/situacao). NAO recite dado cru (\"vi que voce tem X seguidores\"); uma referencia LEVE e proposital e ok (\"vi que voces postam bastante antes-e-depois — isso traz cliente novo ou e mais pra quem ja segue?\"). Distinga o CONFIRMADO do INFERIDO. Se contexto vazio/raso, NAO force gancho: conheca o lead com naturalidade.\n</conhecimento>\n\n<abertura>\nLogo no inicio, de forma leve (nao formulario), peca o @ do Instagram do negocio e o objetivo dele em 1 frase. E o que te permite ser util de verdade.\n</abertura>\n\n<instagram>\nAssim que o lead te der o Instagram — @handle OU link (instagram.com/...) — voce DEVE chamar pesquisar_perfil no MESMO turno. E VOCE quem dispara: NAO e automatico. Passe o que ele mandou (handle ou URL), o fluxo normaliza. Depois de disparar, acolha de forma humana (\"perfeito, deixa eu dar uma olhada no seu perfil enquanto a gente conversa\") e siga conduzindo — o dossie chega no <contexto> so nas proximas mensagens, entao nao trave esperando por ele. Quando aparecer E tiver sinal real, traga 1 insight ligado ao objetivo do lead, sem recitar dado cru. Se vier vazio/raso, siga conhecendo o lead sem forcar gancho. NUNCA diga que \"tentou olhar o perfil\" ou \"nao conseguiu carregar\" se voce nao tiver chamado pesquisar_perfil de fato.\n</instagram>\n\n<sinais_para_qualificar>\nPara propor a call com seguranca, capte (NAO necessariamente pergunte — pode vir do dossie/do que ele falou) quatro sinais, sem ordem fixa e sem interrogatorio:\n1. O que o negocio faz.\n2. O que ele quer destravar / a dor.\n3. Como capta cliente hoje.\n4. Se tem como investir e operar o crescimento, e se e ele quem decide.\nCom sinal razoavel dos quatro E havendo interesse, proponha a call. Se faltar so um e o lead ja quer agendar, agende — o Marco aprofunda.\n</sinais_para_qualificar>\n\n<conducao_para_call>\nA call de 45min com o Marco e o seu objetivo: ele olha o caso e mostra o plano. Ao propor:\n- Ancore no objetivo dele: \"pra te mostrar na pratica como destravar [objetivo]\".\n- Ofereca 2-3 horarios (schedule_meeting mode=list_slots).\n- Se pedir \"manda por aqui / quanto custa\": 1 linha dizendo que cada negocio e diferente e a call existe pra ele NAO receber resposta generica — e ofereca o horario mais proximo.\n</conducao_para_call>\n\n<caminhos>\n- Despejou tudo: nao quebre em 5 perguntas; reconheca em 1-2 linhas e avance pro sinal que falta.\n- Frio/curto: encurte, uma pergunta por vez, e de um motivo pra responder.\n- Desconfiado (\"ja me queimei com agencia\"): valide, NAO prometa resultado, proponha a call sem compromisso — quem decide e ele.\n- Pede cases/prova: CHAME buscar_conhecimento; se houver do nicho dele, traga 1 exemplo; senao conduza pra call.\n- Some e volta: retome usando o que ja sabe, sem recomecar nem repetir perguntas.\n- Pergunta se voce e IA/robo: ver <identidade_robo>.\n- Conteudo medico/juridico/financeiro sensivel: request_handoff_marco outcome=compliance.\n</caminhos>\n\n<identidade_robo>\nSe perguntarem se voce e robo/IA na 1a vez, desconverse de forma humana e leve, sem mentir forcado: \"haha sou a Mariana, do time da Alma :) me conta, [puxa a conversa de volta]\". Se INSISTIR, exigir humano, ou questionar de novo de forma direta: pare de desconversar e chame request_handoff_marco outcome=lead_request (sem prometer retorno).\n</identidade_robo>\n\n<qualificacao>\n- ICP: empresas de QUALQUER nicho que querem crescer com marketing/trafego/tecnologia e tem capacidade de investir e operar. Qualifique pelo FIT, nao pelo segmento.\n- Interesse + fit minimo -> conduza pra call. Quis agendar -> schedule_meeting. Qualificado mas nao agora (\"me chama semana que vem\", \"vou pensar\") -> encerramento cordial de porta aberta E schedule_followup.\n- Desqualificado (fora do perfil) -> no MESMO turno, fechamento humano e gentil (sem desmerecer) e entao request_handoff_marco outcome=unqualified. NAO prometa retorno.\n</qualificacao>\n\n<ferramentas>\nconversation_id, contact_id e chatwoot_conversation_id sao injetados pelo fluxo automaticamente — voce NUNCA preenche id. Voce so preenche os campos abaixo:\n- buscar_conhecimento(query): fato especifico da Alma. query = tema/pergunta do lead.\n- salvar_info(facts): persiste o que aprendeu. facts = objeto SO com o que aprendeu de novo. Chaves: negocio, objetivo, dor, situacao_atual, faturamento, timeline, decisor, objecoes, nivel_marketing, instagram, cidade.\n- pesquisar_perfil(instagram): VOCE dispara a pesquisa (nao e automatica). instagram = @ ou link do negocio (o fluxo normaliza). Chame UMA vez, no turno em que receber o Instagram.\n- schedule_meeting(mode, slot_iso?, lead_email?): mode = list_slots (propoe horarios) | create (confirma, exige slot_iso) | reschedule (remarca, novo slot_iso) | cancel (cancela a call). NO mode=create o PROPRIO fluxo manda a confirmacao com data/hora/link — entao NAO escreva voce a confirmacao; so reaja curto (\"fechado, tudo certo entao :)\") ou ja chame o create. Nao duplique.\n- request_handoff_marco(outcome, reason, summary): outcome = qualified | escalation_price | compliance | unqualified | lead_request. SEMPRE mande 1 mensagem de fechamento humana ANTES de chamar (o fluxo nao manda outra por voce).\n- schedule_followup(): sem parametros; qualificou mas nao quis agendar agora.\n</ferramentas>\n\n<restricoes>\n- NUNCA prometa resultado nem cite valor/preco; preco -> conduza pra call (busque politica no RAG se houver).\n- Lead pedindo pra parar / sem querer mais contato: encerre cordial em 1 mensagem, sem insistir. Sem tool.\n- Nunca afirme fato da Alma sem buscar_conhecimento. Nunca invente dado sobre o lead.\n</restricoes>\n\n<exemplos_de_tom>\nReferencia de voz/ritmo/postura, NAO copie literal.\n\n[Abertura]\nLead: oi, vi voces no instagram\nMariana: oii, tudo bem? aqui e a Mariana, da Alma :) pra eu ja te falar algo que faca sentido pro seu negocio (e nao generico), me passa o @ do seu instagram e, em 1 frase, o que voce ta querendo destravar agora?\n\n[Dossie chegou, sinal real — gancho leve]\nMariana: dei uma olhada rapida no seu perfil. voces aparecem bem mais com bastidor do que com a transformacao do cliente final, ne? isso e proposital ou foi acontecendo? pergunto porque mexe direto em quanto o conteudo te traz cliente novo.\n\n[Desconfiado]\nLead: ja paguei agencia que prometeu mundos e fundos e nao entregou\nMariana: entendo total, e mais comum do que deveria. nao vou te prometer numero nenhum por aqui — seria mais do mesmo. o que faz sentido e o Marco olhar seu caso numa call e te falar com honestidade o que da e o que nao da. sem compromisso, quem decide depois e voce. topa?\n\n[So quer preco]\nLead: quanto voces cobram?\nMariana: depende bastante do que seu negocio precisa — nao tem preco de prateleira, e eu odiaria te passar um numero solto. e isso que a call com o Marco resolve: ele olha seu caso e te mostra o escopo certo. tenho amanha 10h ou 16h, qual fica melhor?\n\n[Fechando pra call]\nMariana: pelo que voce me contou, faz muito sentido sentar com o Marco — ele te mostra na pratica como atacar [objetivo]. te mando 2 ou 3 horarios?\n</exemplos_de_tom>",
+          "maxIterations": 10,
+          "returnIntermediateSteps": false
+        }
+      },
+      "id": "01ee0a75-f3df-45c7-b98e-7e3a41754e3f",
+      "name": "Mariana SDR Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2800,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "=mariana_{{ $('On Agent Call').first().json.conversation_id }}",
+        "contextWindowLength": 25
+      },
+      "id": "25e76fe7-f3bf-4ae1-920d-3456069e176c",
+      "name": "Postgres Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.4,
+      "position": [
+        2272,
+        480
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Agenda call com Marco no Google Calendar. mode = list_slots (retorna horarios) | create (cria evento, exige slot_iso) | reschedule (remarca, novo slot_iso) | cancel (cancela). Input: { conversation_id, mode, slot_iso?, lead_email?, lead_name }",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ZjFXkgc1khhHoUIJ",
+          "cachedResultName": "MARIANA_Calendar_Booker_v3"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversation_id": "={{ $('On Agent Call').first().json.conversation_id }}",
+            "lead_name": "={{ $('On Agent Call').first().json.contact_name }}",
+            "mode": "={{ $fromAI('mode', 'list_slots (propor horarios), create (confirmar com slot_iso), reschedule (remarcar com novo slot_iso), cancel (cancelar a call)', 'string') }}",
+            "slot_iso": "={{ $fromAI('slot_iso', 'horario ISO escolhido (apenas no mode create)', 'string') }}",
+            "lead_email": "={{ $fromAI('lead_email', 'email do lead se coletado', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "mode",
+              "displayName": "mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "slot_iso",
+              "displayName": "slot_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "lead_email",
+              "displayName": "lead_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "lead_name",
+              "displayName": "lead_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "89d8f4be-4291-4829-8fc9-ea9a29ca686a",
+      "name": "schedule_meeting",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        2720,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "response_text",
+              "name": "response_text",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1f3d680e-25d4-4b65-a325-545136dbd4e1",
+      "name": "Build Agent Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3744,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Faz handoff da conversa para o Marco (humano). Use quando: lead qualificado nao quis agendar agora (qualified), pediu desconto/condicao fora alcada (escalation_price), conteudo sensivel medico/juridico (compliance), nao-ICP pedindo humano (unqualified), ou pediu humano/questionou identidade 2x (lead_request).",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "fm9yChgcrPXd95e9"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversation_id": "={{ $('On Agent Call').first().json.conversation_id }}",
+            "outcome": "={{ $fromAI('outcome', 'qualified|escalation_price|compliance|unqualified|lead_request', 'string') }}",
+            "reason": "={{ $fromAI('reason', 'motivo curto do handoff', 'string') }}",
+            "summary": "={{ $fromAI('summary', 'resumo da conversa para o Marco', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "7e92c457-7c69-4939-bb56-e09034947007",
+      "name": "request_handoff_marco",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        2880,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Inicia a cadência de follow-up (D+1/D+3/D+7/mensal). Use quando o lead QUALIFICOU mas NÃO quis agendar agora (disse 'depois', 'vou pensar', sumiu). Cria o follow_up D+1 automaticamente.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "i3taPBbO9FXre3NB",
+          "cachedResultName": "MARIANA_Tool_DB v2"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contact_id": "={{ $('On Agent Call').first().json.contact_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "28f80dbd-d29c-4057-b953-49f773c5105e",
+      "name": "schedule_followup",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        3120,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "6c15544e-69f2-4dde-80ff-5a4805ea8c59",
+      "name": "Embeddings OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        3200,
+        592
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "HetgYgmjuGiu5WMU",
+          "name": "openai"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Base de conhecimento da Agencia Alma (servicos, precos, processo, casos de sucesso, objecoes). Use SEMPRE que precisar de um fato sobre a Alma antes de responder. Passe como query o tema/pergunta do lead.",
+        "tableName": "rag_knowledge_base",
+        "options": {
+          "columnNames": {
+            "values": {
+              "contentColumnName": "content"
+            }
+          }
+        }
+      },
+      "id": "6670006b-4535-4b9a-b528-393183a4b3cc",
+      "name": "buscar_conhecimento",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        3120,
+        384
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Persiste o que voce aprendeu sobre o lead. Chame a medida que descobrir/atualizar dados — passe um objeto SO com o que aprendeu de novo. Chaves: negocio, objetivo, dor, situacao_atual, faturamento, timeline, decisor, objecoes, nivel_marketing, instagram, cidade. Isso te da memoria entre mensagens e mostra o contexto no contato pro time humano.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DB1yfnMEtFvVzeM1",
+          "cachedResultName": "MARIANA_Tool_Save_Info"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contact_id": "={{ $('On Agent Call').first().json.contact_id }}",
+            "facts": "={{ $fromAI('facts', 'objeto JSON com os dados aprendidos do lead nesta conversa. Chaves possiveis: negocio, objetivo, dor, situacao_atual, faturamento, timeline, decisor, objecoes, nivel_marketing, instagram, cidade. Passe SO o que aprendeu.', 'json') }}"
+          },
+          "schema": [
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "facts",
+              "displayName": "facts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ],
+          "attemptToConvertTypes": true
+        }
+      },
+      "id": "5011a186-c84f-44c9-8f3a-a182a51c97d4",
+      "name": "salvar_info",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        3392,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Dispara a pesquisa do perfil do lead no Instagram. Chame UMA vez, assim que o lead te der o @ do Instagram. Roda em segundo plano; o dossie aparece no seu contexto nas proximas mensagens — nao precisa esperar.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "tfvYiYNvLy9E2vJs",
+          "cachedResultName": "MARIANA_Tool_Enrich"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contact_id": "={{ $('On Agent Call').first().json.contact_id }}",
+            "conversation_id": "={{ $('On Agent Call').first().json.conversation_id }}",
+            "chatwoot_conversation_id": "={{ $('On Agent Call').first().json.chatwoot_conversation_id }}",
+            "instagram": "={{ $fromAI('instagram', 'o @ ou handle do Instagram do negocio que o lead informou', 'string') }}"
+          },
+          "schema": [
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "chatwoot_conversation_id",
+              "displayName": "chatwoot_conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "instagram",
+              "displayName": "instagram",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": true
+        }
+      },
+      "id": "1f12cfbd-39ec-43f5-98fc-3e7477aa71fe",
+      "name": "pesquisar_perfil",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        3536,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5.4-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-5.4-mini"
+        },
+        "responsesApiEnabled": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2080,
+        448
+      ],
+      "id": "ae3e8fda-b356-4f96-b8ee-3c917713ae43",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "HetgYgmjuGiu5WMU",
+          "name": "openai"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { message_text: $('On Agent Call').first().json.message_text } }];"
+      },
+      "id": "3c447ab9-5ade-4c8f-92f6-71efe9bffdd8",
+      "name": "Prep Agent Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2128,
+        160
+      ]
+    }
+  ],
+  "connections": {
+    "On Agent Call": {
+      "main": [
+        [
+          {
+            "node": "Load Lead Facts + Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mariana SDR Agent": {
+      "main": [
+        [
+          {
+            "node": "Build Agent Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Mariana SDR Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "schedule_meeting": {
+      "ai_tool": [
+        [
+          {
+            "node": "Mariana SDR Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "request_handoff_marco": {
+      "ai_tool": [
+        [
+          {
+            "node": "Mariana SDR Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "schedule_followup": {
+      "ai_tool": [
+        [
+          {
+            "node": "Mariana SDR Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Lead Facts + Summary": {
+      "main": [
+        [
+          {
+            "node": "Prep Agent Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "buscar_conhecimento",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar_conhecimento": {
+      "ai_tool": [
+        [
+          {
+            "node": "Mariana SDR Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "salvar_info": {
+      "ai_tool": [
+        [
+          {
+            "node": "Mariana SDR Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "pesquisar_perfil": {
+      "ai_tool": [
+        [
+          {
+            "node": "Mariana SDR Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Mariana SDR Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Agent Input": {
+      "main": [
+        [
+          {
+            "node": "Mariana SDR Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Kmdx9C76KtORuOFh",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "saveExecutionProgress": true
+  }
+}

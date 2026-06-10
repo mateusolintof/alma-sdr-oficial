@@ -1,0 +1,1304 @@
+{
+  "id": "ZjFXkgc1khhHoUIJ",
+  "name": "03_MARIANA_Calendar_Booker",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "mode"
+            },
+            {
+              "name": "slot_iso"
+            },
+            {
+              "name": "lead_email"
+            },
+            {
+              "name": "lead_name"
+            }
+          ]
+        }
+      },
+      "id": "efd60b04-4239-48fc-a1db-647228eab0db",
+      "name": "On Calendar Tool Call",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1424,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('On Calendar Tool Call').first().json;\nconst rawEmail = String(input.lead_email || '').trim();\nconst leadEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(rawEmail) ? rawEmail : '';\nconst attendees = leadEmail ? [leadEmail] : [];\nconst businessHours = { start: '09:00', end: '18:00', days: [1,2,3,4,5], timezone: 'America/Sao_Paulo' };\nconst settings = { google_calendar_id: 'primary', google_calendar_event_duration_minutes: 45, google_calendar_buffer_minutes: 15, google_calendar_lookahead_days: 5, business_hours: businessHours, holidays: [], team_acompanhamento_id: 8 };\nreturn [{ json: {\n  input: input,\n  leadEmail: leadEmail,\n  attendees: attendees,\n  settings: settings,\n  calendarId: 'primary',\n  durationMinutes: 45,\n  bufferMinutes: 15,\n  lookaheadDays: 5,\n  businessHours: businessHours,\n  holidays: [],\n  teamAcompanhamentoId: 8\n} }];"
+      },
+      "id": "5ef9aeb3-0353-4c19-9e7d-198e928629d7",
+      "name": "Build Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1200,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "primary",
+          "cachedResultName": "primary"
+        },
+        "start": "={{ $('On Calendar Tool Call').first().json.slot_iso }}",
+        "end": "={{ DateTime.fromISO($('On Calendar Tool Call').first().json.slot_iso).plus({ minutes: $('Build Context').first().json.durationMinutes }).toISO() }}",
+        "additionalFields": {
+          "conferenceDataUi": {
+            "conferenceDataValues": {
+              "conferenceSolution": "hangoutsMeet"
+            }
+          },
+          "description": "=Lead conversation: {{ $('On Calendar Tool Call').first().json.conversation_id }}",
+          "summary": "=Call Marco x {{ $('On Calendar Tool Call').first().json.lead_name || 'Lead' }}",
+          "attendees": "={{ $('Build Context').first().json.attendees }}",
+          "sendUpdates": "externalOnly"
+        },
+        "resource": "event",
+        "operation": "create"
+      },
+      "id": "fbc57b7c-f443-4373-8cfc-97a26228a1f4",
+      "name": "Create Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        144,
+        32
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "fgsOczEpkTqrpyU0",
+          "name": "google_calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.leads SET status='qualified', updated_at=now() WHERE conversation_id = $1::uuid AND status IS DISTINCT FROM 'qualified';\nWITH ins AS (\n  INSERT INTO public.leads (contact_id, conversation_id, origem, status)\n  SELECT c.contact_id, c.id, 'whatsapp_inbound', 'qualified'\n  FROM public.conversations c\n  WHERE c.id = $1::uuid\n    AND NOT EXISTS (SELECT 1 FROM public.leads l WHERE l.conversation_id = $1::uuid)\n  RETURNING id\n),\npick AS (\n  SELECT COALESCE(\n    (SELECT id FROM public.leads WHERE conversation_id = $1::uuid ORDER BY created_at DESC LIMIT 1),\n    (SELECT id FROM ins)\n  ) AS lead_id\n)\nINSERT INTO public.agendamentos (lead_id, conversation_id, scheduled_at, duration_minutes, calendar_event_id, meeting_url, status)\nSELECT pick.lead_id, $1::uuid, $2::timestamptz, $3::int, $4, $5, 'agendado'\nFROM pick\nRETURNING *, (SELECT chatwoot_conversation_id FROM public.conversations WHERE id = $1::uuid) AS chatwoot_conversation_id;",
+        "options": {
+          "queryReplacement": "={{ [ $('On Calendar Tool Call').first().json.conversation_id, $('On Calendar Tool Call').first().json.slot_iso, $('Build Context').first().json.durationMinutes, $('Create Event').first().json.id, $('Create Event').first().json.hangoutLink ] }}"
+        }
+      },
+      "id": "b287f0ac-b78e-4e30-8866-a51bfb354668",
+      "name": "Persist Agendamento",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        368,
+        32
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, conversation_id, payload) VALUES ('appointment_scheduled', (SELECT id FROM public.conversations WHERE id = NULLIF(btrim($1),'')::uuid), $2::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [ $('On Calendar Tool Call').first().json.conversation_id, JSON.stringify({ calendar_event_id: $('Create Event').first().json.id, meeting_url: $('Create Event').first().json.hangoutLink, scheduled_at: $('Create Event').first().json.start.dateTime }) ] }}"
+        }
+      },
+      "id": "46e3b89b-a9ea-4e4f-be33-13a162ce6ac2",
+      "name": "Log Scheduled Event",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1936,
+        32
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "mode",
+              "name": "mode",
+              "value": "created",
+              "type": "string"
+            },
+            {
+              "id": "meeting_url",
+              "name": "meeting_url",
+              "value": "={{ $('Create Event').first().json.hangoutLink }}",
+              "type": "string"
+            },
+            {
+              "id": "scheduled_at",
+              "name": "scheduled_at",
+              "value": "={{ $('On Calendar Tool Call').first().json.slot_iso }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9756746d-53e4-477f-ab99-08a4430fa443",
+      "name": "Response Created",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2160,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "calendar",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "primary",
+          "cachedResultName": "primary"
+        },
+        "timeMin": "={{ $now.toISO() }}",
+        "timeMax": "={{ $now.plus({ days: $('Build Context').first().json.lookaheadDays }).toISO() }}",
+        "options": {
+          "outputFormat": "bookedSlots",
+          "timezone": {
+            "__rl": true,
+            "mode": "list",
+            "value": "America/Sao_Paulo"
+          }
+        },
+        "operation": "availability"
+      },
+      "id": "dd4199cd-5de8-4f0b-b17f-c657737b99fb",
+      "name": "Get FreeBusy",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -752,
+        -240
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "fgsOczEpkTqrpyU0",
+          "name": "google_calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Build Context').first().json;\nconst booked = ($input.first().json.bookedSlots || []).map(function(b){ return { start: new Date(b.start).getTime(), end: new Date(b.end).getTime() }; });\nconst bh = ctx.businessHours || { start: '09:00', end: '18:00', days: [1,2,3,4,5] };\nconst dur = (ctx.durationMinutes || 45) * 60000;\nconst buf = (ctx.bufferMinutes || 15) * 60000;\nconst holidays = ctx.holidays || [];\nconst days = bh.days || [1,2,3,4,5];\nconst sh = parseInt((bh.start || '09:00').split(':')[0], 10);\nconst eh = parseInt((bh.end || '18:00').split(':')[0], 10);\nconst TZ = '-03:00';\nconst slots = [];\nconst now = Date.now();\nconst look = ctx.lookaheadDays || 5;\nfor (let d = 0; d < look && slots.length < 3; d++) {\n  const day = new Date(now + d * 86400000);\n  const y = day.getFullYear();\n  const mo = String(day.getMonth() + 1).padStart(2, '0');\n  const da = String(day.getDate()).padStart(2, '0');\n  const iso = y + '-' + mo + '-' + da;\n  if (holidays.indexOf(iso) >= 0) continue;\n  if (days.indexOf(day.getDay()) < 0) continue;\n  for (let h = sh; h <= eh - 1 && slots.length < 3; h++) {\n    const startIso = iso + 'T' + String(h).padStart(2, '0') + ':00:00' + TZ;\n    const s = new Date(startIso).getTime();\n    const e = s + dur;\n    if (s <= now + 3600000) continue;\n    const conflict = booked.some(function(b){ return (s - buf) < b.end && (e + buf) > b.start; });\n    if (conflict) continue;\n    slots.push(startIso);\n  }\n}\nreturn [{ json: { slots: slots, ctx: ctx } }];"
+      },
+      "id": "0d71ccea-9c40-4e38-8199-ae858d4b3f27",
+      "name": "Compute Available Slots",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "mode",
+              "name": "mode",
+              "value": "list_slots",
+              "type": "string"
+            },
+            {
+              "id": "slots",
+              "name": "slots",
+              "value": "={{ $json.slots }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cf50dcb7-4076-4b79-a3c1-97dd8e1808d6",
+      "name": "Response Slots",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -304,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "vue9B9uKlP4pmFvO",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/vue9B9uKlP4pmFvO"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversation_id": "={{ $('On Calendar Tool Call').first().json.conversation_id }}",
+            "labels_add": "={{ ['agendado'] }}",
+            "team_id": "={{ $('Build Context').first().json.teamAcompanhamentoId }}",
+            "assignee_user_id": 0
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "labels_add",
+              "displayName": "labels_add",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array"
+            },
+            {
+              "id": "labels_remove",
+              "displayName": "labels_remove",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array",
+              "removed": false
+            },
+            {
+              "id": "custom_attributes",
+              "displayName": "custom_attributes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            },
+            {
+              "id": "private_note",
+              "displayName": "private_note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "team_id",
+              "displayName": "team_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "assignee_user_id",
+              "displayName": "assignee_user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "1bb287dd-7edf-4873-98ec-8f3d139368c5",
+      "name": "Apply Label + Team",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        592,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.follow_ups (lead_id, conversation_id, tipo, due_at, status, template_key) VALUES ($1::uuid, $2::uuid, 'pre_call_reminder', ($3::timestamptz - interval '1 hour'), 'scheduled', 'lembrete_call');",
+        "options": {
+          "queryReplacement": "={{ [ $('Persist Agendamento').first().json.lead_id, $('Persist Agendamento').first().json.conversation_id, $('On Calendar Tool Call').first().json.slot_iso ] }}"
+        }
+      },
+      "id": "8545b449-f52f-4310-b3e6-be5c06557908",
+      "name": "Create Pre-call Reminder",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        816,
+        32
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('On Calendar Tool Call').first().json.mode }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "list_slots"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('On Calendar Tool Call').first().json.mode }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "create"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('On Calendar Tool Call').first().json.mode }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "reschedule"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('On Calendar Tool Call').first().json.mode }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "cancel"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "fallback"
+        }
+      },
+      "id": "fa15cb9b-6990-4a00-8b13-ef2b5c350472",
+      "name": "Mode Router",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -976,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT calendar_event_id FROM public.agendamentos WHERE conversation_id = $1::uuid AND status = 'agendado' ORDER BY created_at DESC LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [ $('On Calendar Tool Call').first().json.conversation_id ] }}"
+        }
+      },
+      "id": "2137ec6b-230e-4611-9bc1-9db4882381a8",
+      "name": "Resched Get Old",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -752,
+        96
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "primary",
+          "cachedResultName": "primary"
+        },
+        "eventId": "={{ $json.calendar_event_id }}",
+        "options": {},
+        "resource": "event"
+      },
+      "id": "b6d81347-6568-4b39-a455-34ac551460b6",
+      "name": "Resched Delete Old",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -304,
+        176
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "fgsOczEpkTqrpyU0",
+          "name": "google_calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.agendamentos SET status = 'reschedule', updated_at = now() WHERE conversation_id = $1::uuid AND status = 'agendado';",
+        "options": {
+          "queryReplacement": "={{ [ $('On Calendar Tool Call').first().json.conversation_id ] }}"
+        }
+      },
+      "id": "d22338bd-1a01-45ab-b2b4-1994183a35df",
+      "name": "Resched Mark Old",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -80,
+        176
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT calendar_event_id, (SELECT chatwoot_conversation_id FROM public.conversations WHERE id = $1::uuid) AS chatwoot_conversation_id FROM public.agendamentos WHERE conversation_id = $1::uuid AND status = 'agendado' ORDER BY created_at DESC LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [ $('On Calendar Tool Call').first().json.conversation_id ] }}"
+        }
+      },
+      "id": "9ac428ba-6d30-49e3-8380-7a41a1a5a21f",
+      "name": "Cancel Get Old",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -752,
+        368
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "primary",
+          "cachedResultName": "primary"
+        },
+        "eventId": "={{ $('Cancel Get Old').first().json.calendar_event_id }}",
+        "options": {},
+        "resource": "event"
+      },
+      "id": "489f8104-e0dd-4ed0-9e04-788964592d68",
+      "name": "Cancel Delete Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -528,
+        368
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "fgsOczEpkTqrpyU0",
+          "name": "google_calendar"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.agendamentos SET status = 'cancelled', updated_at = now() WHERE conversation_id = $1::uuid AND status = 'agendado';",
+        "options": {
+          "queryReplacement": "={{ [ $('On Calendar Tool Call').first().json.conversation_id ] }}"
+        }
+      },
+      "id": "37486a6a-a7de-4815-9c51-f5c5f7375547",
+      "name": "Cancel Mark",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -304,
+        368
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "vue9B9uKlP4pmFvO",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/vue9B9uKlP4pmFvO"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversation_id": "={{ $('On Calendar Tool Call').first().json.conversation_id }}",
+            "labels_remove": "={{ ['agendado'] }}",
+            "team_id": 6,
+            "assignee_user_id": 0
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "labels_add",
+              "displayName": "labels_add",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array",
+              "removed": false
+            },
+            {
+              "id": "labels_remove",
+              "displayName": "labels_remove",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "array"
+            },
+            {
+              "id": "custom_attributes",
+              "displayName": "custom_attributes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            },
+            {
+              "id": "private_note",
+              "displayName": "private_note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "team_id",
+              "displayName": "team_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "assignee_user_id",
+              "displayName": "assignee_user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": true,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "f325168d-5972-40b3-8382-d9430e076bd7",
+      "name": "Cancel Remove Label",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        -80,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "mode",
+              "name": "mode",
+              "value": "cancelled",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2acb6643-d436-45c1-8155-8a65944c55e4",
+      "name": "Response Cancelled",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        144,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT last_inbound_at, chatwoot_conversation_id FROM public.conversations WHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [ $('On Calendar Tool Call').first().json.conversation_id ] }}"
+        }
+      },
+      "id": "844394dc-075b-435d-85d8-cda345a48fa0",
+      "name": "Load Conv Window",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1040,
+        32
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const conv = $('Load Conv Window').first().json;\nconst slot = String($('On Calendar Tool Call').first().json.slot_iso || '');\nconst meeting = $('Create Event').first().json.hangoutLink || '';\nconst name = $('On Calendar Tool Call').first().json.lead_name || '';\nconst data = slot.length >= 10 ? slot.substr(8,2) + '/' + slot.substr(5,2) : '';\nconst hora = slot.length >= 16 ? slot.substr(11,5) : '';\nconst li = conv.last_inbound_at ? new Date(conv.last_inbound_at) : null;\nconst within24h = li ? (Date.now() - li.getTime())/1000 < (24*3600 - 60) : false;\nconst sendUrl = 'https://chat.almaconvert.com.br/api/v1/accounts/1/conversations/' + conv.chatwoot_conversation_id + '/messages';\nreturn [{ json: { within24h: within24h, sendUrl: sendUrl, data: data, hora: hora, meeting: meeting, name: name } }];"
+      },
+      "id": "3bca5433-de23-426a-bb78-df257406d279",
+      "name": "Build Confirm",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.within24h }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "68625d74-783c-4992-830a-aa6922059c88",
+      "name": "Confirm Within 24h?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1488,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Build Confirm').first().json.sendUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: 'Pronto ' + $('Build Confirm').first().json.name + '! Marquei nossa call pra ' + $('Build Confirm').first().json.data + ' as ' + $('Build Confirm').first().json.hora + '. Link: ' + $('Build Confirm').first().json.meeting, message_type: 'outgoing' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "064fd416-1d70-4814-8e03-f544ba19afd0",
+      "name": "Send Confirm Free-form",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1712,
+        -64
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Build Confirm').first().json.sendUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: 'Call confirmada para ' + $('Build Confirm').first().json.data + ' as ' + $('Build Confirm').first().json.hora, template_params: { name: 'confirmacao_agendamento', category: 'UTILITY', language: 'pt_BR', processed_params: { '1': $('Build Confirm').first().json.name, '2': $('Build Confirm').first().json.data, '3': $('Build Confirm').first().json.hora, '4': $('Build Confirm').first().json.meeting } } }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "69146791-ce7b-4c12-b972-eaef6ff08063",
+      "name": "Send Confirm HSM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1712,
+        128
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.calendar_event_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4cd51ad6-2f0f-423c-8f6e-4966bc2986f0",
+      "name": "Has Old Event?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -528,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.conversations SET current_team_id = 8 WHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [ $('On Calendar Tool Call').first().json.conversation_id ] }}"
+        }
+      },
+      "id": "41566f67-dcc9-420c-b7bb-6691da321405",
+      "name": "Set Team Cache",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        704,
+        208
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.conversations SET current_team_id = 6 WHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [ $('On Calendar Tool Call').first().json.conversation_id ] }}"
+        }
+      },
+      "id": "6cdeb59c-32b4-49a2-956e-a4319a90f618",
+      "name": "Cancel Set Team Cache",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        32,
+        480
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On Calendar Tool Call": {
+      "main": [
+        [
+          {
+            "node": "Build Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Event": {
+      "main": [
+        [
+          {
+            "node": "Persist Agendamento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Scheduled Event": {
+      "main": [
+        [
+          {
+            "node": "Response Created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get FreeBusy": {
+      "main": [
+        [
+          {
+            "node": "Compute Available Slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Available Slots": {
+      "main": [
+        [
+          {
+            "node": "Response Slots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Agendamento": {
+      "main": [
+        [
+          {
+            "node": "Set Team Cache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Context": {
+      "main": [
+        [
+          {
+            "node": "Mode Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mode Router": {
+      "main": [
+        [
+          {
+            "node": "Get FreeBusy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resched Get Old",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cancel Get Old",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resched Get Old": {
+      "main": [
+        [
+          {
+            "node": "Has Old Event?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resched Delete Old": {
+      "main": [
+        [
+          {
+            "node": "Resched Mark Old",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resched Mark Old": {
+      "main": [
+        [
+          {
+            "node": "Create Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Get Old": {
+      "main": [
+        [
+          {
+            "node": "Cancel Delete Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Delete Event": {
+      "main": [
+        [
+          {
+            "node": "Cancel Mark",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Mark": {
+      "main": [
+        [
+          {
+            "node": "Cancel Set Team Cache",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Pre-call Reminder": {
+      "main": [
+        [
+          {
+            "node": "Load Conv Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Conv Window": {
+      "main": [
+        [
+          {
+            "node": "Build Confirm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Confirm": {
+      "main": [
+        [
+          {
+            "node": "Confirm Within 24h?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Within 24h?": {
+      "main": [
+        [
+          {
+            "node": "Send Confirm Free-form",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Confirm HSM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Confirm Free-form": {
+      "main": [
+        [
+          {
+            "node": "Log Scheduled Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Confirm HSM": {
+      "main": [
+        [
+          {
+            "node": "Log Scheduled Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Old Event?": {
+      "main": [
+        [
+          {
+            "node": "Resched Delete Old",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Label + Team": {
+      "main": [
+        [
+          {
+            "node": "Create Pre-call Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Team Cache": {
+      "main": [
+        [
+          {
+            "node": "Apply Label + Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Remove Label": {
+      "main": [
+        [
+          {
+            "node": "Response Cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel Set Team Cache": {
+      "main": [
+        [
+          {
+            "node": "Cancel Remove Label",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Kmdx9C76KtORuOFh",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  }
+}

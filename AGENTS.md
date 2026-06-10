@@ -54,7 +54,7 @@ Você é o agente de engenharia do SDR conversacional da **Agência Alma** (a Ma
 ## Fonte de verdade
 
 - **Lógica/intenção** (o que DEVE existir) → `Logica-fluxo.md`. **Estado atual** (o que está montado) → os workflows vivos no n8n (`mcp__n8n-mcp__get_workflow_details` / API REST). **Divergência entre os dois = o fluxo está errado** → registrar em `PONTOS-DE-ATENCAO.md`.
-- As **regras de montagem** (normalização, identidade, contrato de callables, máquina de team) → `docs/contracts/`. Não há export de workflow versionado no repo — o n8n vivo é o estado.
+- As **regras de montagem** (normalização, identidade, contrato de callables, máquina de team) → `docs/contracts/`. **Snapshot versionado dos workflows → `workflows/`** (ground-truth diffável; ver `workflows/README.md`). **Regra:** todo PUT no n8n → **re-exportar + commitar `workflows/` no mesmo commit** — o changelog em prosa registra intenção, o `workflows/` registra o que de fato mudou (pro dono iterar/reverter).
 
 ## n8n — gotchas de edição (aprendidos)
 

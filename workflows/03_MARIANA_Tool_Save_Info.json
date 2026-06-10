@@ -1,0 +1,278 @@
+{
+  "id": "DB1yfnMEtFvVzeM1",
+  "name": "03_MARIANA_Tool_Save_Info",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "contact_id"
+            },
+            {
+              "name": "facts",
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "id": "61567085-e7c7-4725-9498-4ba1f103fba1",
+      "name": "On Save Info Call",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = $('On Save Info Call').first().json;\nconst contact_id = String(t.contact_id == null ? '' : t.contact_id).trim();\nconst ALLOWED = ['negocio','objetivo','dor','situacao_atual','faturamento','timeline','decisor','objecoes','nivel_marketing','instagram','cidade'];\nconst SENTINELS = ['n/a','na','nao informado','nao','none','null','vazio','desconhecido',''];\nlet raw = t.facts;\nlet error = null;\nif (typeof raw === 'string') {\n  try { raw = JSON.parse(raw); } catch (e) { raw = {}; error = 'invalid_facts_json'; }\n}\nif (raw === null || typeof raw !== 'object' || Array.isArray(raw)) { raw = {}; if (!error) error = 'facts_not_object'; }\nconst facts_clean = {};\nconst saved_keys = [];\nconst ignored_keys = [];\nfor (const k of Object.keys(raw)) {\n  const key = String(k).trim().toLowerCase();\n  const v = raw[k];\n  const val = (v == null ? '' : String(v)).trim();\n  if (ALLOWED.indexOf(key) === -1) { ignored_keys.push(k); continue; }\n  if (SENTINELS.indexOf(val.toLowerCase()) !== -1) { ignored_keys.push(k); continue; }\n  facts_clean[key] = val;\n  saved_keys.push(key);\n}\nif (!contact_id && !error) error = 'missing_contact_id';\nreturn [{ json: { contact_id, facts_clean, saved_keys, ignored_keys, error } }];"
+      },
+      "id": "validate-input-saveinfo",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.lead_facts (contact_id, key, value, confidence) SELECT $1::uuid, kv.key, kv.value, 0.9 FROM jsonb_each_text($2::jsonb) AS kv(key, value) WHERE kv.value IS NOT NULL AND btrim(kv.value) <> '' AND lower(btrim(kv.value)) NOT IN ('n/a','na','nao informado','nao','none','null','vazio','desconhecido') ON CONFLICT (contact_id, key) DO UPDATE SET value=EXCLUDED.value, confidence=EXCLUDED.confidence, updated_at=now();",
+        "options": {
+          "queryReplacement": "={{ [ $('Validate Input').first().json.contact_id, JSON.stringify($('Validate Input').first().json.facts_clean) ] }}"
+        }
+      },
+      "id": "c9f68791-46aa-46d1-81d7-4cc0051e8db1",
+      "name": "Upsert Facts",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        224,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb) AS profile FROM public.lead_facts WHERE contact_id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [ $('Validate Input').first().json.contact_id ] }}"
+        }
+      },
+      "id": "d2c0a578-170b-4e19-9ab3-aab322856ee2",
+      "name": "Load Full Profile",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        448,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT chatwoot_contact_id FROM public.contacts WHERE id = $1::uuid LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [ $('Validate Input').first().json.contact_id ] }}"
+        }
+      },
+      "id": "5d89e569-cb0c-4794-b9d5-4eca24314a62",
+      "name": "Load Contact CID",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://chat.almaconvert.com.br/api/v1/accounts/1/contacts/{{ $('Load Contact CID').first().json.chatwoot_contact_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { custom_attributes: $('Load Full Profile').first().json.profile } }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "fb2766e2-b11a-46d0-9e30-eed173505216",
+      "name": "Write Contact Attrs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        896,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": "={{ $('Validate Input').first().json.error === null }}",
+              "type": "boolean"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "value": "={{ $('Validate Input').first().json.error }}",
+              "type": "string"
+            },
+            {
+              "id": "saved",
+              "name": "saved_keys",
+              "value": "={{ $('Validate Input').first().json.saved_keys }}",
+              "type": "array"
+            },
+            {
+              "id": "ignored",
+              "name": "ignored_keys",
+              "value": "={{ $('Validate Input').first().json.ignored_keys }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "95a04b4e-142e-457a-8ce2-74e819521fab",
+      "name": "Done",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Escreve Leads Facts na aba de Contatos lá no Chatwoot\n",
+        "height": 80,
+        "width": 272
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        784,
+        -112
+      ],
+      "id": "3e440041-69c2-40ee-97b3-f1a8dd97a5fd",
+      "name": "Sticky Note"
+    }
+  ],
+  "connections": {
+    "On Save Info Call": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Facts": {
+      "main": [
+        [
+          {
+            "node": "Load Full Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Full Profile": {
+      "main": [
+        [
+          {
+            "node": "Load Contact CID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Contact CID": {
+      "main": [
+        [
+          {
+            "node": "Write Contact Attrs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Contact Attrs": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Upsert Facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Kmdx9C76KtORuOFh",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "saveExecutionProgress": true
+  }
+}

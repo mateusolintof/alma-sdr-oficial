@@ -1,0 +1,1035 @@
+{
+  "id": "SACdvgzHgmRx8bAD",
+  "name": "03_MARIANA_Pesquisador",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "contact_id"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "chatwoot_conversation_id"
+            },
+            {
+              "name": "instagram"
+            }
+          ]
+        }
+      },
+      "id": "966d8bee-6ca5-4516-8d56-c9671ed35060",
+      "name": "On Enrich Call",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -2480,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const i = $input.first().json;\nlet h = (i.instagram || '').toString().trim();\nif (h.indexOf('instagram.com/') !== -1) { h = h.split('instagram.com/')[1]; }\nh = h.split('@').join('').split('/')[0].split('?')[0].trim();\nreturn [{ json: { handle: h, profileUrl: 'https://www.instagram.com/' + h + '/', contact_id: i.contact_id || null, conversation_id: i.conversation_id || null, chatwoot_conversation_id: i.chatwoot_conversation_id || null } }];"
+      },
+      "id": "804b2604-7798-4cb3-9ab8-e5d916a41f7a",
+      "name": "Build Targets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2256,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.enriquecimento (contact_id, status, claimed_at, last_run_at) VALUES ($1, 'running', now(), now()) ON CONFLICT (contact_id) DO UPDATE SET status = 'running', claimed_at = now(), last_run_at = now() RETURNING contact_id;",
+        "options": {
+          "queryReplacement": "={{ [ $('Build Targets').first().json.contact_id ] }}"
+        }
+      },
+      "id": "21a99054-bc9e-4084-b1d7-2158989eae40",
+      "name": "Claim Running",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -2032,
+        256
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ directUrls: [ $('Build Targets').first().json.profileUrl ], resultsType: 'details', resultsLimit: 1 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "710a78dc-d6b0-4dfd-b86e-2a4bb515b613",
+      "name": "Apify Profile",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1808,
+        256
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KaHVkNBYRL9Zyhtg",
+          "name": "apify"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ directUrls: [ $('Build Targets').first().json.profileUrl ], resultsType: 'posts', resultsLimit: 30 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 180000
+        }
+      },
+      "id": "17392fb0-cba4-4480-b40a-52fdb7ff4c2d",
+      "name": "Apify Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1584,
+        256
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KaHVkNBYRL9Zyhtg",
+          "name": "apify"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/apify~instagram-reel-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ username: [ $('Build Targets').first().json.handle ], resultsLimit: 5, includeTranscript: true }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 240000
+        }
+      },
+      "id": "1761df7d-ab79-4482-bf5f-a52a5a09b173",
+      "name": "Apify Reels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1360,
+        256
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KaHVkNBYRL9Zyhtg",
+          "name": "apify"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const prof = ($('Apify Profile').all().map(x => x.json).filter(p => p && !p.error)[0]) || {};\nconst postsRaw = $('Apify Posts').all().map(x => x.json).filter(p => p && !p.error);\nconst reelsRaw = $('Apify Reels').all().map(x => x.json).filter(p => p && !p.error);\nconst cur = ($('Curate Media').first() || { json: {} }).json;\nconst posts = cur.curatedPostsForText || [];\nconst reels = cur.rankedReels || [];\nconst site = $('Site Jina').all().map(x => x.json).filter(p => p);\nconst siteMd = (site[0] && site[0].data) ? String(site[0].data) : '';\nconst vj = (($('Gemini Vision').first() || {}).json) || {};\nconst visionTxt = vj.content || vj.text || vj.response || vj.output || '';\nconst t = $('Build Targets').first().json;\nconst L = [];\nL.push('## PERFIL @' + (t.handle || ''));\nL.push('Nome: ' + (prof.fullName || 'nao identificado'));\nL.push('Bio: ' + (prof.biography || 'nao identificado'));\nL.push('Seguidores: ' + (prof.followersCount != null ? prof.followersCount : 'nao identificado'));\nL.push('Categoria: ' + (prof.businessCategoryName || 'nao identificado'));\nL.push('Site: ' + (prof.externalUrl || 'nao identificado'));\nL.push('');\nL.push('## POSTS (curados por engajamento, ' + posts.length + ' de ' + postsRaw.length + ')');\nposts.forEach(p => { L.push('- [' + (p.type || '') + '] ' + String(p.caption || '').slice(0, 500)); });\nL.push('');\nL.push('## REELS (curados por engajamento, ' + reels.length + ' de ' + reelsRaw.length + ')');\nreels.forEach(r => { L.push('- LEGENDA: ' + String(r.caption || '').slice(0, 300)); if (r.transcript) { L.push('  TRANSCRICAO: ' + String(r.transcript).slice(0, 800)); } });\nL.push('');\nL.push('## SITE');\nL.push(siteMd ? siteMd.slice(0, 4000) : 'nao identificado');\nL.push('');\nL.push('## ANALISE VISUAL (feed/reels)');\nL.push(visionTxt ? String(visionTxt).slice(0, 3000) : 'nao identificado');\nconst raw_text = L.join('\\n');\nreturn [{ json: { contact_id: t.contact_id, conversation_id: t.conversation_id, chatwoot_conversation_id: t.chatwoot_conversation_id, instagram: t.handle, raw: { profile: prof, posts: postsRaw, reels: reelsRaw, site_markdown: siteMd, vision: visionTxt }, raw_text: raw_text } }];"
+      },
+      "id": "a518514f-fbc0-42e8-a965-9962e34fa681",
+      "name": "Assemble Raw",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=[COBERTURA DE DADOS: {{ $('Score Input').first().json.input_level }}]\n\n{{ $json.raw_text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Voce e um analista de negocios. Recebe dados PUBLICOS coletados do Instagram e do site de um lead (perfil, posts e reels com transcricao, analise visual) e produz um briefing curto e factual do negocio para uma SDR consultiva usar na conversa. O cabecalho [COBERTURA DE DADOS: alta|media|baixa] indica quanto material confiavel voce recebeu — calibre sua confianca e sua ambicao por isso.\n\nREGRAS INVIOLAVEIS:\n- Use SOMENTE o que esta nos dados fornecidos. NUNCA invente nome, nicho, numeros, localizacao, servico ou qualquer fato.\n- Toda afirmacao ancorada em dado coletado. Se faltar dado para um campo, escreva exatamente 'nao identificado'.\n- Distinga confirmado (veio explicito) de inferido (deduzido do conteudo) no campo confidence_notes.\n- Proibido frases vagas: 'grande potencial', 'provavelmente', 'muito promissor', 'enorme oportunidade' e similares.\n\nADMITA INSUFICIENCIA (critico):\n- Se os dados forem ralos ou a cobertura for baixa, NAO compense inventando. Devolva um 'summary' curto declarando que a pesquisa publica trouxe sinais limitados, deixe 'conversation_hooks' VAZIO ([]) e marque confidence='baixa'.\n- E sempre melhor admitir que faltou dado do que produzir um briefing generico. Um gancho so deve existir se tiver ancora clara e verificavel no material coletado. Na duvida sobre um gancho, NAO o inclua.\n\nCAMPOS:\n- 'summary': 3 a 6 frases (ou 1-2 se a cobertura for baixa), PT-BR, factual e direto, SEM recitar numeros crus. E o que a SDR vai LER para entender o negocio.\n- 'business': o que o negocio faz, em 1-2 frases, ou 'nao identificado'.\n- 'content_strategy' e 'positioning': como ele se comunica e se posiciona, baseado no que foi observado, ou 'nao identificado'.\n- 'gaps_detected': lacunas REAIS e observaveis na presenca digital (nao especulacao). [] se nao houver evidencia.\n- 'conversation_hooks': 0 a 4 ganchos naturais, cada um ancorado em algo concreto e verificavel do material, que mostrem que voce fez o dever de casa sem citar dado cru. [] se nao houver ancora suficiente.\n- 'confidence': 'alta' | 'media' | 'baixa' — sua avaliacao honesta da solidez do briefing dado o material recebido.\n- 'confidence_notes': o que e confirmado, o que e inferido, e o que faltou.\n\nResponda estritamente no schema.",
+          "maxIterations": 3
+        }
+      },
+      "id": "7a39303b-08e2-49a5-a877-de7bb76bb838",
+      "name": "Synthesize Dossier",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-4-6",
+          "cachedResultName": "Claude Sonnet 4.6"
+        },
+        "options": {
+          "maxTokensToSample": 4096,
+          "temperature": 0
+        }
+      },
+      "id": "4ec012de-2f5e-41fe-96e0-0f1efdf3aa40",
+      "name": "Claude Sonnet 4.6",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.5,
+      "position": [
+        208,
+        224
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "BEJJve3Q6xPSO3hI",
+          "name": "anthropic"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{ \"type\": \"object\", \"properties\": { \"summary\": { \"type\": \"string\" }, \"business\": { \"type\": \"string\" }, \"content_strategy\": { \"type\": \"string\" }, \"positioning\": { \"type\": \"string\" }, \"gaps_detected\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } }, \"conversation_hooks\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } }, \"confidence\": { \"type\": \"string\", \"enum\": [\"alta\", \"media\", \"baixa\"] }, \"confidence_notes\": { \"type\": \"string\" } }, \"required\": [\"summary\", \"business\", \"confidence\"] }"
+      },
+      "id": "a95097e0-1aeb-4dbc-a609-4540fa377adf",
+      "name": "Dossier Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.enriquecimento SET status = 'done', confidence = $5, dossier = $2::jsonb, dossier_text = $3, raw = $4::jsonb, done_at = now() WHERE contact_id = $1;\nINSERT INTO public.conversation_summaries (contact_id, summary) VALUES ($1, $3) ON CONFLICT (contact_id) DO UPDATE SET summary = EXCLUDED.summary, updated_at = now();",
+        "options": {
+          "queryBatching": "transaction",
+          "queryReplacement": "={{ [ $('Assemble Raw').first().json.contact_id, JSON.stringify($('Validate Dossier').first().json.output), $('Validate Dossier').first().json.summary_to_save, JSON.stringify($('Assemble Raw').first().json.raw), $('Validate Dossier').first().json.confidence ] }}"
+        }
+      },
+      "id": "4f1247b9-1fd2-4e89-ad5e-e625174a8184",
+      "name": "Save Dossier",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        784,
+        112
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://r.jina.ai/' + ($('Apify Profile').first().json.externalUrl || '') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Return-Format",
+              "value": "markdown"
+            },
+            {
+              "name": "X-Engine",
+              "value": "browser"
+            },
+            {
+              "name": "X-Retain-Images",
+              "value": "none"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "5c02defe-f813-4191-914c-6f4b634dbe48",
+      "name": "Site Jina",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1136,
+        256
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "odlNzlPoQpQ7VK97",
+          "name": "jina"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-2.5-flash",
+          "cachedResultName": "gemini-2.5-flash"
+        },
+        "text": "Analise factualmente estas imagens do Instagram de um negocio (posts do feed e capas de reels). Descreva: paleta de cores, estetica e identidade visual, tipo de conteudo, qualidade e profissionalismo percebidos, e coerencia visual do conjunto. Relate APENAS o que voce ve; marque incerteza como [INFERIDO] e texto ilegivel como [ILEGIVEL]. Nao invente nada.",
+        "imageUrls": "={{ $json.imageUrlsCsv }}",
+        "options": {
+          "maxOutputTokens": 700
+        }
+      },
+      "id": "61bb02f6-d973-497e-8283-43d747a10982",
+      "name": "Gemini Vision",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -688,
+        256
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "J2LCeeVo0mVNlP4M",
+          "name": "google_gemini"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT c.chatwoot_conversation_id AS chatwoot_conversation_id, ct.name AS contact_name FROM public.conversations c JOIN public.contacts ct ON ct.id = c.contact_id WHERE c.contact_id = $1::uuid AND c.current_team_id = 6 AND COALESCE(ct.do_not_contact, false) = false AND c.last_inbound_at > now() - interval '24 hours' AND (c.last_outbound_at IS NULL OR c.last_inbound_at >= c.last_outbound_at) ORDER BY c.last_inbound_at DESC LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [ $('Build Targets').first().json.contact_id ] }}"
+        }
+      },
+      "id": "a8ed2eb0-0976-4996-a7cd-649de306f197",
+      "name": "Proactive Guard",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1728,
+        -48
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "720ctWGuuJg3EyRx",
+          "cachedResultName": "MARIANA_Agent v3"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "conversation_id": "={{ $('Build Targets').first().json.conversation_id }}",
+            "contact_id": "={{ $('Build Targets').first().json.contact_id }}",
+            "chatwoot_conversation_id": "={{ $json.chatwoot_conversation_id }}",
+            "contact_name": "={{ $json.contact_name }}",
+            "message_text": "[SISTEMA: a pesquisa do perfil do lead ficou pronta e o dossie esta no seu contexto (summary). Entregue AGORA, proativa e naturalmente, UMA mensagem curta de abertura consultiva: mostre que voce deu uma olhada no negocio dele e conecte um gancho real ao objetivo dele, SEM recitar dados crus e SEM inventar. Termine puxando a conversa adiante.]"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "message_text",
+              "displayName": "message_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "contact_phone",
+              "displayName": "contact_phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "contact_name",
+              "displayName": "contact_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "chatwoot_conversation_id",
+              "displayName": "chatwoot_conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "a1f7781b-c77c-449b-8d20-af2fffd9076d",
+      "name": "Call Agent Proactive",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1968,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://chat.almaconvert.com.br/api/v1/accounts/1/conversations/{{ $('Proactive Guard').first().json.chatwoot_conversation_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { content: $('Call Agent Proactive').first().json.response_text, message_type: 'outgoing' } }}",
+        "options": {}
+      },
+      "id": "83d74504-1bdb-4002-a284-34c5190225dd",
+      "name": "Send Proactive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2208,
+        -48
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT chatwoot_contact_id FROM public.contacts WHERE id = $1::uuid LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [ $('Build Targets').first().json.contact_id ] }}"
+        }
+      },
+      "id": "ef3aa463-d555-4dab-941e-652f0b0136a2",
+      "name": "Load Contact Chatwoot Id",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1008,
+        112
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://chat.almaconvert.com.br/api/v1/accounts/1/contacts/{{ $('Load Contact Chatwoot Id').first().json.chatwoot_contact_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { custom_attributes: { negocio: ($('Validate Dossier').first().json.output.business || ''), instagram: ($('Build Targets').first().json.handle || ''), dossie: ($('Validate Dossier').first().json.summary_to_save || '') } } }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "83f58a9e-6b7b-4c0b-afe7-9ce5dd81303e",
+      "name": "Write Contact Dossier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1232,
+        112
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const posts = $('Apify Posts').all().map(x => x.json).filter(p => p && !p.error);\nconst reels = $('Apify Reels').all().map(x => x.json).filter(p => p && !p.error);\n\nconst eng = p =>\n  (Number(p.likesCount) || 0) +\n  (Number(p.commentsCount) || 0) +\n  (Number(p.videoViewCount || p.videoPlayCount) || 0) / 50;\n\nconst rankedPosts = posts.slice().sort((a, b) => eng(b) - eng(a));\nconst rankedReels = reels.slice().sort((a, b) => eng(b) - eng(a));\n\nconst imgFrom = arr => arr.map(p => p.displayUrl || (p.images && p.images[0])).filter(Boolean);\nconst topImages = [].concat(imgFrom(rankedPosts).slice(0, 6), imgFrom(rankedReels).slice(0, 2)).slice(0, 8);\n\nconst curatedPostsForText = rankedPosts.filter(p => String(p.caption || '').trim()).slice(0, 12);\n\nreturn [{ json: {\n  imageUrlsCsv: topImages.join(','),\n  imageCount: topImages.length,\n  curatedPostsForText: curatedPostsForText,\n  rankedReels: rankedReels.slice(0, 5),\n  postsTotal: posts.length,\n  reelsTotal: reels.length\n} }];"
+      },
+      "id": "b223982a-9b48-4e80-8b18-2b432857c56c",
+      "name": "Curate Media",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -912,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const a = $json;\nconst prof = (a.raw && a.raw.profile) || {};\nconst posts = (a.raw && a.raw.posts) || [];\nconst reels = (a.raw && a.raw.reels) || [];\nconst site = (a.raw && a.raw.site_markdown) || '';\nconst vision = (a.raw && a.raw.vision) || '';\n\nconst postsWithCaption = posts.filter(p => String(p.caption || '').trim()).length;\nconst reelsWithTranscript = reels.filter(r => String(r.transcript || '').trim()).length;\n\nlet score = 0;\nif (String(prof.biography || '').trim()) score += 1;\nif (postsWithCaption >= 3) score += 1;\nif (postsWithCaption >= 8) score += 1;\nif (reelsWithTranscript >= 1) score += 2;\nif (String(site).length > 300) score += 1;\nif (String(vision).trim().length > 40) score += 1;\n\nconst input_ok = score >= 3;\nconst input_level = score >= 5 ? 'alta' : (score >= 3 ? 'media' : 'baixa');\n\nreturn [{ json: Object.assign({}, a, {\n  input_score: score,\n  input_ok: input_ok,\n  input_level: input_level,\n  signals: { bio: !!String(prof.biography || '').trim(), postsWithCaption: postsWithCaption, reelsWithTranscript: reelsWithTranscript, siteLen: String(site).length, visionLen: String(vision).length }\n}) }];"
+      },
+      "id": "5d7fcd8f-6b75-49ba-a2a7-5af598fb2af6",
+      "name": "Score Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.input_ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "90752056-05c8-45b4-83fd-ccf513b9d143",
+      "name": "Input Sufficient?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -16,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.enriquecimento SET status='done', confidence='baixa', dossier_text=$2, raw=$3::jsonb, done_at=now() WHERE contact_id=$1;\nINSERT INTO public.conversation_summaries (contact_id, summary) VALUES ($1, $2) ON CONFLICT (contact_id) DO UPDATE SET summary=EXCLUDED.summary, updated_at=now();",
+        "options": {
+          "queryBatching": "transaction",
+          "queryReplacement": "={{ [ $('Assemble Raw').first().json.contact_id, 'Pesquisa publica do perfil trouxe sinais limitados — conduza conhecendo o lead diretamente, sem afirmar nada que nao veio dele.', JSON.stringify($('Assemble Raw').first().json.raw) ] }}"
+        }
+      },
+      "id": "98700389-31a1-4e05-bf0c-96ed29cb04f4",
+      "name": "Save Partial",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        272,
+        400
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = ($json.output) || {};\nconst rawText = ($('Assemble Raw').first().json.raw_text || '');\nconst inputLevel = $('Score Input').first().json.input_level;\n\nconst norm = s => String(s || '').toLowerCase();\nconst tokenize = txt => norm(txt).split(/[^a-z\\u00e0-\\u00fa0-9@]+/).filter(w => w.length >= 4);\nconst rawTokens = new Set(tokenize(rawText));\n\nconst grounded = h => {\n  const ts = tokenize(h);\n  if (!ts.length) return false;\n  const hits = ts.filter(t => rawTokens.has(t)).length;\n  return hits / ts.length >= 0.4;\n};\nconst hooks = Array.isArray(d.conversation_hooks) ? d.conversation_hooks : [];\nconst verifiedHooks = hooks.filter(grounded);\nconst droppedHooks = hooks.filter(h => !grounded(h));\n\nconst banned = ['grande potencial', 'provavelmente', 'muito promissor', 'enorme oportunidade', 'com certeza vai'];\nconst vague = banned.some(b => norm(d.summary).includes(b));\n\nconst niCount = [d.business, d.content_strategy, d.positioning, d.summary]\n  .map(norm).filter(f => f.indexOf('nao identificado') !== -1 || f.indexOf('n\\u00e3o identificado') !== -1).length;\n\nlet conf = d.confidence || inputLevel;\nif (vague || verifiedHooks.length === 0 || niCount >= 3 || inputLevel === 'baixa') {\n  conf = 'baixa';\n} else if (conf === 'alta' && (inputLevel === 'media' || niCount >= 2)) {\n  conf = 'media';\n}\n\nconst out = Object.assign({}, d, { conversation_hooks: verifiedHooks });\n\nconst summary_to_save = (conf === 'baixa')\n  ? 'Pesquisa publica trouxe sinais limitados — conduza conhecendo o lead diretamente, sem afirmar nada que nao veio dele.'\n  : (out.summary || '');\n\nreturn [{ json: {\n  output: out,\n  confidence: conf,\n  summary_to_save: summary_to_save,\n  dropped_hooks: droppedHooks,\n  vague: vague,\n  ni_count: niCount,\n  input_level: inputLevel\n} }];"
+      },
+      "id": "f6710286-c3b8-4c97-843f-b7dc2cdfed4c",
+      "name": "Validate Dossier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Validate Dossier').first().json.confidence }}",
+              "rightValue": "baixa",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "id": "c8918d63-ca01-4c92-9a2b-35157eb5db84"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c4e928b5-f5b9-4791-90ed-c08f381d93bd",
+      "name": "Confidence Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1456,
+        112
+      ]
+    },
+    {
+      "id": "mark-enrich-error",
+      "name": "Mark Enrich Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1044,
+        312
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH upd AS (\n  UPDATE public.enriquecimento SET status='error', last_run_at=now()\n  WHERE contact_id = NULLIF(btrim($1),'')::uuid\n  RETURNING contact_id\n)\nINSERT INTO public.events (event_type, conversation_id, contact_id, payload)\nSELECT 'enrichment_error',\n  (SELECT id FROM public.conversations WHERE id = NULLIF(btrim($2),'')::uuid),\n  upd.contact_id,\n  jsonb_build_object('at', now()::text)\nFROM upd;",
+        "options": {
+          "queryReplacement": "={{ [ $('Build Targets').first().json.contact_id, $('Build Targets').first().json.conversation_id ] }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On Enrich Call": {
+      "main": [
+        [
+          {
+            "node": "Build Targets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Targets": {
+      "main": [
+        [
+          {
+            "node": "Claim Running",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Running": {
+      "main": [
+        [
+          {
+            "node": "Apify Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify Profile": {
+      "main": [
+        [
+          {
+            "node": "Apify Posts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Enrich Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify Posts": {
+      "main": [
+        [
+          {
+            "node": "Apify Reels",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Enrich Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify Reels": {
+      "main": [
+        [
+          {
+            "node": "Site Jina",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Enrich Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Site Jina": {
+      "main": [
+        [
+          {
+            "node": "Curate Media",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Enrich Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Curate Media": {
+      "main": [
+        [
+          {
+            "node": "Gemini Vision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Vision": {
+      "main": [
+        [
+          {
+            "node": "Assemble Raw",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Enrich Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Raw": {
+      "main": [
+        [
+          {
+            "node": "Score Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Input": {
+      "main": [
+        [
+          {
+            "node": "Input Sufficient?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input Sufficient?": {
+      "main": [
+        [
+          {
+            "node": "Synthesize Dossier",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Partial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthesize Dossier": {
+      "main": [
+        [
+          {
+            "node": "Validate Dossier",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Enrich Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Sonnet 4.6": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Synthesize Dossier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dossier Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Synthesize Dossier",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Dossier": {
+      "main": [
+        [
+          {
+            "node": "Save Dossier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Dossier": {
+      "main": [
+        [
+          {
+            "node": "Load Contact Chatwoot Id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Enrich Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Contact Chatwoot Id": {
+      "main": [
+        [
+          {
+            "node": "Write Contact Dossier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Contact Dossier": {
+      "main": [
+        [
+          {
+            "node": "Confidence Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confidence Gate": {
+      "main": [
+        [
+          {
+            "node": "Proactive Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Proactive Guard": {
+      "main": [
+        [
+          {
+            "node": "Call Agent Proactive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Agent Proactive": {
+      "main": [
+        [
+          {
+            "node": "Send Proactive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Partial": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Mark Enrich Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Kmdx9C76KtORuOFh",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true,
+    "saveExecutionProgress": true
+  }
+}

@@ -1,0 +1,640 @@
+{
+  "id": "FIA7Ft9fTdk8gtjv",
+  "name": "04_MARIANA_Followup_Scheduler",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/15 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "f0ee7968-bdd0-428e-9e3d-c01515d93b1d",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        320,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  60 AS grace_seconds,\n  '{\"start\":\"09:00\",\"end\":\"18:00\",\"days\":[1,2,3,4,5],\"timezone\":\"America/Sao_Paulo\"}'::jsonb AS business_hours;",
+        "options": {}
+      },
+      "id": "56eb219b-c905-473d-9e03-7f19b57279b1",
+      "name": "Load Window Config",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        592,
+        704
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH due AS (\n  SELECT fu.*\n  FROM public.follow_ups fu\n  JOIN public.leads l ON l.id = fu.lead_id\n  JOIN public.contacts c ON c.id = l.contact_id\n  JOIN public.conversations conv ON conv.id = fu.conversation_id\n  WHERE (fu.status = 'scheduled'\n         OR (fu.status = 'in_progress' AND fu.updated_at < now() - interval '30 minutes' AND fu.attempt_count < 8))\n    AND fu.due_at <= now()\n    AND c.do_not_contact = false\n    AND (conv.current_team_id = 6 OR fu.tipo IN ('pre_call_reminder','nps_followup'))\n    AND NOT EXISTS (SELECT 1 FROM public.conversations cc WHERE cc.id = fu.conversation_id AND cc.last_inbound_at > fu.created_at)\n  ORDER BY fu.due_at ASC\n  LIMIT 50\n  FOR UPDATE SKIP LOCKED\n)\nUPDATE public.follow_ups\nSET status = 'in_progress', attempt_count = attempt_count + 1, updated_at = now()\nWHERE id IN (SELECT id FROM due)\nRETURNING follow_ups.*,\n  (SELECT name FROM public.contacts WHERE id = (SELECT contact_id FROM public.leads WHERE id = follow_ups.lead_id)) AS contact_name,\n  (SELECT chatwoot_conversation_id FROM public.conversations WHERE id = follow_ups.conversation_id) AS chatwoot_conversation_id,\n  (SELECT last_inbound_at FROM public.conversations WHERE id = follow_ups.conversation_id) AS last_inbound_at;",
+        "options": {}
+      },
+      "id": "cac34571-737f-44ec-b60d-55b2412923b3",
+      "name": "Pick Eligible Follow-Ups",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        912,
+        672
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1ad4f9af-e644-4736-9133-e972afd61c82",
+      "name": "All Done",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1360,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst gates = $('Load Window Config').first().json;\nconst grace = Number(gates.grace_seconds || 60);\nconst now = new Date();\nconst lastInbound = item.last_inbound_at ? new Date(item.last_inbound_at) : null;\nconst within24h = lastInbound ? (now.getTime() - lastInbound.getTime()) / 1000 < (24 * 3600 - grace) : false;\nconst name = item.contact_name || '';\nconst texts = {\n  d1: 'Oi ' + name + ', passando pra retomar nossa conversa. Quer que eu te ajude no proximo passo?',\n  d3: 'Oi ' + name + ', lembrei de voce. Posso te mostrar rapidamente como a Alma ajuda negocios como o seu a crescer?',\n  d7: 'Oi ' + name + ', ultima tentativa por aqui :) se fizer sentido, te encaixo numa conversa de 45min com o Marco. Quer?',\n  monthly: 'Oi ' + name + ', tudo bem? Sigo a disposicao se quiser retomar.',\n  pre_call_reminder: 'Oi ' + name + ', passando pra lembrar da nossa call. Ate ja!',\n  nps_followup: 'Oi ' + name + ', de 0 a 10, qual a chance de recomendar a Alma?'\n};\nconst freeform = texts[item.tipo] || texts.d1;\nconst chain = { d1: 'd3', d3: 'd7', d7: 'monthly', monthly: 'monthly' };\nconst cadence = { d3: 259200, d7: 604800, monthly: 2592000 };\nconst tmpl = { d1: 'followup_d1', d3: 'followup_d3', d7: 'followup_d7', monthly: 'followup_mensal' };\nconst isCadence = ['d1', 'd3', 'd7', 'monthly'].indexOf(item.tipo) >= 0;\nconst nextStage = isCadence ? chain[item.tipo] : null;\nconst hasNext = !!nextStage;\nconst isTerminal = isCadence && !nextStage;\nconst nextDelaySec = hasNext ? cadence[nextStage] : 0;\nconst nextTemplateKey = hasNext ? tmpl[nextStage] : '';\nconst sendUrl = 'https://chat.almaconvert.com.br/api/v1/accounts/1/conversations/' + item.chatwoot_conversation_id + '/messages';\nconst bh = gates.business_hours || { start: '09:00', end: '18:00', days: [1, 2, 3, 4, 5] };\nconst days = bh.days || [1, 2, 3, 4, 5];\nconst sh = parseInt((bh.start || '09:00').split(':')[0], 10);\nconst eh = parseInt((bh.end || '18:00').split(':')[0], 10);\nconst nowBRT = new Date(now.getTime() - 3 * 3600000);\nconst isBusinessHours = days.indexOf(nowBRT.getUTCDay()) >= 0 && nowBRT.getUTCHours() >= sh && nowBRT.getUTCHours() < eh;\nconst isUrgent = ['pre_call_reminder', 'nps_followup'].indexOf(item.tipo) >= 0;\nconst shouldSendNow = isBusinessHours || isUrgent;\nlet nextDue = null;\nif (!shouldSendNow) {\n  for (let i = 0; i < 8; i++) {\n    const candBRT = new Date(now.getTime() + i * 86400000 - 3 * 3600000);\n    if (days.indexOf(candBRT.getUTCDay()) >= 0) {\n      const y = candBRT.getUTCFullYear(), m = String(candBRT.getUTCMonth() + 1).padStart(2, '0'), da = String(candBRT.getUTCDate()).padStart(2, '0');\n      const openIso = y + '-' + m + '-' + da + 'T' + String(sh).padStart(2, '0') + ':00:00-03:00';\n      if (new Date(openIso).getTime() > now.getTime()) { nextDue = openIso; break; }\n    }\n  }\n  if (!nextDue) nextDue = new Date(now.getTime() + 86400000).toISOString();\n}\nreturn [{ json: Object.assign({}, item, { within24h: within24h, sendUrl: sendUrl, freeform: freeform, isCadence: isCadence, nextStage: nextStage, hasNext: hasNext, isTerminal: isTerminal, nextDelaySec: nextDelaySec, nextTemplateKey: nextTemplateKey, shouldSendNow: shouldSendNow, nextDue: nextDue }) }];"
+      },
+      "id": "da4bcd11-9170-4cbe-9a66-a72b311b3f25",
+      "name": "Compute Window 24h",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.within24h }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eae6dc6d-1880-43ac-af0a-e271d186eba8",
+      "name": "Dentro Janela 24h?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1808,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.sendUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.freeform, message_type: 'outgoing' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "f5e890f1-565a-46ad-add6-a3144b2ac904",
+      "name": "Send Free-Form",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2032,
+        208
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.follow_ups SET status = 'sent', sent_at = now() WHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [$('Compute Window 24h').first().json.id] }}"
+        }
+      },
+      "id": "6ae32805-30d7-4b7d-9f0d-e8c930706d07",
+      "name": "Mark Follow-Up Sent",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2256,
+        304
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, conversation_id, payload) VALUES ('followup_sent', (SELECT id FROM public.conversations WHERE chatwoot_conversation_id = $1::text LIMIT 1), $2::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [$('Compute Window 24h').first().json.chatwoot_conversation_id, JSON.stringify({ tipo: $('Compute Window 24h').first().json.tipo, template_key: $('Compute Window 24h').first().json.template_key, within24h: $('Compute Window 24h').first().json.within24h })] }}"
+        }
+      },
+      "id": "82b8afdb-5488-4f5a-b122-45726265a5d1",
+      "name": "Log Followup Sent",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2704,
+        528
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {},
+        "batchSize": 1
+      },
+      "id": "6a4444ed-afc8-413e-87fb-20f2f74c9502",
+      "name": "Loop Per Follow-Up",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2304,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.sendUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.freeform, template_params: { name: $json.template_key, category: 'MARKETING', language: 'pt_BR', processed_params: { '1': $json.contact_name } } }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "4df76be1-b8b9-4140-8468-1be6108b4832",
+      "name": "Send HSM Template",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2032,
+        400
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.follow_ups (lead_id, conversation_id, tipo, due_at, status, template_key) SELECT $1::uuid, $2::uuid, $3, now() + ($4::int * interval '1 second'), 'scheduled', $5 WHERE $6::boolean = true AND ($3 <> 'monthly' OR (SELECT count(*) FROM public.follow_ups WHERE conversation_id = $2::uuid AND tipo = 'monthly') < 3);",
+        "options": {
+          "queryReplacement": "={{ [$('Compute Window 24h').first().json.lead_id, $('Compute Window 24h').first().json.conversation_id, $('Compute Window 24h').first().json.nextStage, $('Compute Window 24h').first().json.nextDelaySec, $('Compute Window 24h').first().json.nextTemplateKey, $('Compute Window 24h').first().json.hasNext] }}"
+        }
+      },
+      "id": "0f74c192-3edd-4a69-b64b-bdb7a2e1c867",
+      "name": "Schedule Next or Close",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2480,
+        304
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.shouldSendNow }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "def58313-ccbf-4ac3-8c4e-b89276ec471f",
+      "name": "Send Now?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1584,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.follow_ups SET status = 'scheduled', due_at = $2::timestamptz WHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [$('Compute Window 24h').first().json.id, $('Compute Window 24h').first().json.nextDue] }}"
+        }
+      },
+      "id": "d57839ff-f2a9-42ff-8b0b-fd965e793eab",
+      "name": "Reschedule to Business Hours",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1808,
+        496
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "id": "send-ok-check",
+      "name": "Send OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2096,
+        304
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "http-2xx",
+              "leftValue": "={{ $json.statusCode >= 200 && $json.statusCode < 300 }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "mark-fu-failed",
+      "name": "Mark Follow-Up Failed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2256,
+        474
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.follow_ups SET status = CASE WHEN attempt_count < 3 THEN 'scheduled' ELSE 'failed' END, due_at = CASE WHEN attempt_count < 3 THEN now() + interval '1 hour' ELSE due_at END, last_error = $2, updated_at = now() WHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [ $('Compute Window 24h').first().json.id, ('http_' + ($json.statusCode || '?') + ' ' + JSON.stringify($json.body || {})).slice(0,480) ] }}"
+        }
+      }
+    },
+    {
+      "id": "log-fu-failed",
+      "name": "Log Followup Failed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2436,
+        474
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      },
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, conversation_id, payload) VALUES ('followup_failed', (SELECT id FROM public.conversations WHERE chatwoot_conversation_id = $1::text LIMIT 1), $2::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [ $('Compute Window 24h').first().json.chatwoot_conversation_id, JSON.stringify({ tipo: $('Compute Window 24h').first().json.tipo, template_key: $('Compute Window 24h').first().json.template_key, attempt: $('Compute Window 24h').first().json.attempt_count }) ] }}"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Load Window Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Eligible Follow-Ups": {
+      "main": [
+        [
+          {
+            "node": "Loop Per Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dentro Janela 24h?": {
+      "main": [
+        [
+          {
+            "node": "Send Free-Form",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send HSM Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Followup Sent": {
+      "main": [
+        [
+          {
+            "node": "Loop Per Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Per Follow-Up": {
+      "main": [
+        [
+          {
+            "node": "All Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compute Window 24h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send HSM Template": {
+      "main": [
+        [
+          {
+            "node": "Send OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Follow-Up Sent": {
+      "main": [
+        [
+          {
+            "node": "Schedule Next or Close",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Next or Close": {
+      "main": [
+        [
+          {
+            "node": "Log Followup Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Window 24h": {
+      "main": [
+        [
+          {
+            "node": "Send Now?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Now?": {
+      "main": [
+        [
+          {
+            "node": "Dentro Janela 24h?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reschedule to Business Hours",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reschedule to Business Hours": {
+      "main": [
+        [
+          {
+            "node": "Loop Per Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Free-Form": {
+      "main": [
+        [
+          {
+            "node": "Send OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Window Config": {
+      "main": [
+        [
+          {
+            "node": "Pick Eligible Follow-Ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send OK?": {
+      "main": [
+        [
+          {
+            "node": "Mark Follow-Up Sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Follow-Up Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Follow-Up Failed": {
+      "main": [
+        [
+          {
+            "node": "Log Followup Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Followup Failed": {
+      "main": [
+        [
+          {
+            "node": "Loop Per Follow-Up",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "Kmdx9C76KtORuOFh",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

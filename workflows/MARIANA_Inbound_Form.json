@@ -1,0 +1,526 @@
+{
+  "id": "tZnvDD9D3zrgl7Ck",
+  "name": "MARIANA_Inbound_Form",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mariana-inbound-form",
+        "options": {}
+      },
+      "id": "71a50388-475c-4a15-93b8-8207b145b228",
+      "name": "Webhook Form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        336
+      ],
+      "webhookId": "76830112-b274-45a7-8030-dfa013e4dc05"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nconst form = body.form || {};\nif (!form.phone || !form.name) {\n  throw new Error('form payload invalido: phone e name sao obrigatorios');\n}\nconst phoneE164 = form.phone.replace(/[^0-9+]/g, '');\nreturn [{\n  json: {\n    phone: phoneE164,\n    name: form.name,\n    email: form.email || null,\n    empresa: form.empresa || null,\n    setor: form.setor || null,\n    objetivo: form.objetivo || null,\n    source: body.source || 'form',\n  },\n}];"
+      },
+      "id": "71a0720c-a340-4c90-8a69-b44c547528cc",
+      "name": "Validate + Normalize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.contacts (phone, name, email)\nVALUES ($1, $2, $3)\nON CONFLICT (phone) DO UPDATE\n  SET name = COALESCE(EXCLUDED.name, public.contacts.name),\n      email = COALESCE(EXCLUDED.email, public.contacts.email)\nRETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [$json.phone, $json.name, $json.email] }}"
+        }
+      },
+      "id": "c070faec-b356-4770-8ba3-b44539838f58",
+      "name": "Upsert Contact",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        688,
+        336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inboxId = 4;\nconst form = $('Validate + Normalize').first().json;\nconst contact = $('Upsert Contact').first().json;\nreturn [{ json: { form, contact_id: contact.id, inboxId } }];"
+      },
+      "id": "76889da9-b7d3-446a-98ac-90673eec9d78",
+      "name": "Build Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chat.almaconvert.com.br/api/v1/accounts/1/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inbox_id: $json.inboxId, name: $json.form.name, phone_number: $json.form.phone, identifier: $json.form.phone }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "cae4b030-4b08-4b44-8d88-a07b0d0a385d",
+      "name": "Find/Create Chatwoot Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1808,
+        432
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://chat.almaconvert.com.br/api/v1/accounts/1/conversations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ inbox_id: $('Build Context').first().json.inboxId, contact_id: $json.payload.contact.id, source_id: ($json.payload.contact_inbox && $json.payload.contact_inbox.source_id) || ($json.payload.contact.contact_inboxes && $json.payload.contact.contact_inboxes[0] && $json.payload.contact.contact_inboxes[0].source_id), status: 'open', team_id: 6 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "0acff605-1201-4547-af8c-8b473818658e",
+      "name": "Create Conversation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2032,
+        432
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH conv AS (\n  INSERT INTO public.conversations (contact_id, chatwoot_conversation_id, chatwoot_inbox_id, channel, state, current_team_id, journey_started_at)\n  VALUES ($1::uuid, $2::text, $3::integer, 'form', 'active', 6, now())\n  RETURNING id\n)\nINSERT INTO public.leads (contact_id, conversation_id, origem, status)\nSELECT $1::uuid, conv.id, 'form_proativo', 'in_qualification'\nFROM conv\nRETURNING (SELECT id FROM conv) AS conversation_id, id AS lead_id;",
+        "options": {
+          "queryReplacement": "={{ [$('Build Context').first().json.contact_id, $json.id, $('Build Context').first().json.inboxId] }}"
+        }
+      },
+      "id": "177c4890-2578-4f0d-9c94-1e302bada21e",
+      "name": "Persist Conversation + Lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2480,
+        336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://chat.almaconvert.com.br/api/v1/accounts/1/conversations/{{ $('Create Conversation').first().json.id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: 'Ola ' + $('Build Context').first().json.form.name, template_params: { name: 'boas_vindas_inbound', category: 'MARKETING', language: 'pt_BR', processed_params: { '1': $('Build Context').first().json.form.name } } }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": false
+            }
+          }
+        }
+      },
+      "id": "5faeeda6-99cb-4d47-9f0a-9d24172a0339",
+      "name": "Send HSM Boas Vindas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2704,
+        336
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, conversation_id, contact_id, payload) VALUES ('form_received', $1::uuid, $2::uuid, $3::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [$('Persist Conversation + Lead').first().json.conversation_id, $('Build Context').first().json.contact_id, JSON.stringify($('Validate + Normalize').first().json)] }}"
+        }
+      },
+      "id": "cc7008bb-11d4-4671-9514-1665bf87b90d",
+      "name": "Log Form Received",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2928,
+        336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT id FROM public.conversations WHERE contact_id = $1::uuid AND state = 'active' ORDER BY created_at DESC LIMIT 1) AS existing_conv_id;",
+        "options": {
+          "queryReplacement": "={{ [$('Upsert Contact').first().json.id] }}"
+        }
+      },
+      "id": "b912f445-a196-4c07-9e14-a3be56d1b75d",
+      "name": "Check Existing Conv",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        912,
+        336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.existing_conv_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d7cba79b-1db3-4ec4-9188-ee6b74f0ef2e",
+      "name": "Has Active Conv?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1136,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, contact_id, payload) VALUES ('form_duplicate_skipped', $1::uuid, $2::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [$('Upsert Contact').first().json.id, JSON.stringify({ reason: 'active conversation already exists' })] }}"
+        }
+      },
+      "id": "a6ea2ba6-3557-43ab-8c74-c22343ae0413",
+      "name": "Log Form Skipped",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1360,
+        240
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "form-convok-if-00000000001",
+      "name": "Chatwoot Conv OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2256,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, payload) VALUES ('form_chatwoot_error', jsonb_build_object('at', now()::text, 'detail', $1::text));",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json).substring(0,500) ] }}"
+        }
+      },
+      "id": "form-logerr-pg-00000000002",
+      "name": "Log Form Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2480,
+        528
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.lead_facts (contact_id, key, value, confidence, source_message_id)\nSELECT $1::uuid, kv.key, kv.value, 0.9, NULL\nFROM jsonb_each_text($2::jsonb) AS kv(key, value)\nWHERE kv.value IS NOT NULL AND btrim(kv.value) <> ''\nON CONFLICT (contact_id, key) DO UPDATE SET value = EXCLUDED.value, confidence = EXCLUDED.confidence, updated_at = now();",
+        "options": {
+          "queryReplacement": "={{ [ $('Build Context').first().json.contact_id, JSON.stringify({ negocio: [$('Validate + Normalize').first().json.empresa, $('Validate + Normalize').first().json.setor].filter(Boolean).join(' - '), objetivo: $('Validate + Normalize').first().json.objetivo }) ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2660,
+        516
+      ],
+      "name": "Seed Form Profile",
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      },
+      "id": "95ec43a4-baaa-41b5-b659-9bdd4f1a0de7"
+    }
+  ],
+  "connections": {
+    "Webhook Form": {
+      "main": [
+        [
+          {
+            "node": "Validate + Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate + Normalize": {
+      "main": [
+        [
+          {
+            "node": "Upsert Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Context": {
+      "main": [
+        [
+          {
+            "node": "Find/Create Chatwoot Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find/Create Chatwoot Contact": {
+      "main": [
+        [
+          {
+            "node": "Create Conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Conversation": {
+      "main": [
+        [
+          {
+            "node": "Chatwoot Conv OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Conversation + Lead": {
+      "main": [
+        [
+          {
+            "node": "Seed Form Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Contact": {
+      "main": [
+        [
+          {
+            "node": "Check Existing Conv",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Existing Conv": {
+      "main": [
+        [
+          {
+            "node": "Has Active Conv?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Active Conv?": {
+      "main": [
+        [
+          {
+            "node": "Log Form Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send HSM Boas Vindas": {
+      "main": [
+        [
+          {
+            "node": "Log Form Received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chatwoot Conv OK?": {
+      "main": [
+        [
+          {
+            "node": "Persist Conversation + Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Form Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seed Form Profile": {
+      "main": [
+        [
+          {
+            "node": "Send HSM Boas Vindas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "Kmdx9C76KtORuOFh",
+    "binaryMode": "separate"
+  }
+}

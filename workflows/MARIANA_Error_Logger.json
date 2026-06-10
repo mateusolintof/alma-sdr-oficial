@@ -1,0 +1,59 @@
+{
+  "id": "Kmdx9C76KtORuOFh",
+  "name": "MARIANA_Error_Logger",
+  "active": true,
+  "nodes": [
+    {
+      "id": "174dbcb5-d6c0-4b7a-91e7-a2ece10d9425",
+      "name": "On Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "590d61a9-d42d-4d53-8fc3-fbef5a7bf937",
+      "name": "Insert Infra Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        540,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.events (event_type, payload)\nVALUES (\n  'infra_error',\n  jsonb_build_object(\n    'workflow_id', $1,\n    'workflow_name', $2,\n    'execution_id', $3,\n    'execution_url', $4,\n    'last_node', $5,\n    'error_message', $6,\n    'error_name', $7,\n    'error_description', $8,\n    'mode', $9\n  )\n);",
+        "options": {
+          "queryReplacement": "={{ [ $json.workflow.id, $json.workflow.name, $json.execution.id, $json.execution.url, $json.execution.lastNodeExecuted, $json.execution.error?.message, $json.execution.error?.name, $json.execution.error?.description, $json.execution.mode ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On Error": {
+      "main": [
+        [
+          {
+            "node": "Insert Infra Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "errorWorkflow": "Kmdx9C76KtORuOFh"
+  }
+}

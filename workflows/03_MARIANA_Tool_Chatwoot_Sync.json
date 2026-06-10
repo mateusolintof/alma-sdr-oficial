@@ -1,0 +1,561 @@
+{
+  "id": "vue9B9uKlP4pmFvO",
+  "name": "03_MARIANA_Tool_Chatwoot_Sync",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "labels_add",
+              "type": "array"
+            },
+            {
+              "name": "labels_remove",
+              "type": "array"
+            },
+            {
+              "name": "private_note"
+            },
+            {
+              "name": "team_id",
+              "type": "number"
+            },
+            {
+              "name": "assignee_user_id",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "ab310914-d7b7-4375-9053-46a1e23adda7",
+      "name": "On Tool Call",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1568,
+        32
+      ]
+    },
+    {
+      "id": "validate-input-sync",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1398,
+        32
+      ],
+      "parameters": {
+        "jsCode": "const t = $('On Tool Call').first().json;\nconst conversation_id = String(t.conversation_id == null ? '' : t.conversation_id).trim();\nconst labels_add = Array.isArray(t.labels_add) ? t.labels_add : (t.labels_add ? [t.labels_add] : []);\nconst labels_remove = Array.isArray(t.labels_remove) ? t.labels_remove : (t.labels_remove ? [t.labels_remove] : []);\nconst private_note = String(t.private_note == null ? '' : t.private_note).trim();\nconst team_id = Number(t.team_id) || 0;\nlet assignee_id = Number(t.assignee_user_id) || 0;\nif (assignee_id <= 0) { assignee_id = (team_id === 6 ? 4 : 2); } // fallback team->assignee: 4=Mariana(bot), 2=Marco\nconst error = conversation_id ? null : 'missing_conversation_id';\nreturn [{ json: { conversation_id, labels_add, labels_remove, private_note, team_id, assignee_id, valid: error === null, error } }];"
+      }
+    },
+    {
+      "id": "input-valid-sync",
+      "name": "Input Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1228,
+        32
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid-true",
+              "leftValue": "={{ $('Validate Input').first().json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('Validate Input').first().json;\nconst chatwootUrl = 'https://chat.almaconvert.com.br';\nconst accountId = '1';\nconst chatwootId = $('Resolve Chatwoot Id').first().json.chatwoot_conversation_id;\nreturn [{\n  json: {\n    input,\n    chatwootUrl,\n    accountId,\n    chatwoot_conversation_id: chatwootId,\n    baseUrl: chatwootUrl + '/api/v1/accounts/' + accountId,\n    convUrl: chatwootUrl + '/api/v1/accounts/' + accountId + '/conversations/' + chatwootId,\n  },\n}];"
+      },
+      "id": "a6917710-440d-4b47-b87d-37c2c2abdcb0",
+      "name": "Build Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1344,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Build Context').first().json.convUrl }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "26aabf66-2d46-4a80-8e4f-688587f128fb",
+      "name": "Get Current Labels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1120,
+        32
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Build Context').first().json;\nconst current = ($input.first().json.payload || []);\nconst toAdd = ctx.input.labels_add || [];\nconst toRemove = ctx.input.labels_remove || [];\nconst merged = Array.from(new Set([...current, ...toAdd]))\n  .filter(l => !toRemove.includes(l));\nreturn [{\n  json: {\n    ...ctx,\n    labels: merged,\n    body: { labels: merged },\n  },\n}];"
+      },
+      "id": "9827955a-aadc-4799-b875-11b3a55e087d",
+      "name": "Merge Labels",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -896,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Build Context').first().json.convUrl }}/labels",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ labels: $('Merge Labels').first().json.labels }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "66e7bb69-6d6c-45c0-9cd5-cc40d8f7f41b",
+      "name": "Set Labels",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -672,
+        32
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ok",
+              "name": "ok",
+              "type": "boolean",
+              "value": "={{ $('Validate Input').first().json.valid }}"
+            },
+            {
+              "id": "error",
+              "name": "error",
+              "type": "string",
+              "value": "={{ $('Validate Input').first().json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c99f37d7-0234-45bd-93c1-4145f7c207cb",
+      "name": "Build Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "team-gt-0",
+              "leftValue": "={{ $('Validate Input').first().json.team_id }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bc86ed5f-bec9-46ea-9fac-bf3fbebb28f6",
+      "name": "Has Assignment?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -448,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Build Context').first().json.convUrl }}/assignments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ team_id: $('Validate Input').first().json.team_id }) }}",
+        "options": {
+          "response": {
+            "response": {}
+          }
+        }
+      },
+      "id": "fe6d9e27-3b08-4e96-98e5-cd757b3f4512",
+      "name": "POST Assignment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -192,
+        -128
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Validate Input').first().json.private_note }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fe29b49f-79a5-472a-9aa6-a73cc98a451b",
+      "name": "Has Private Note?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        224,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Build Context').first().json.convUrl }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $('Validate Input').first().json.private_note, message_type: 'outgoing', private: true }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "ba4831f3-7080-4c21-82d0-d160df7d382e",
+      "name": "POST Private Note",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        -48
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Build Context').first().json.convUrl }}/assignments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ assignee_id: $('Validate Input').first().json.assignee_id }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "c583e810-62b9-4057-a868-aa616ba2208e",
+      "name": "POST Set Assignee",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        64,
+        -128
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HKjQnZUMFIs77tK7",
+          "name": "chatwoot"
+        }
+      }
+    },
+    {
+      "id": "7cf88341-44e9-4e27-a22d-dec3693e6c96",
+      "name": "Resolve Chatwoot Id",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        160,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT CASE WHEN $1 ~ '^[0-9a-fA-F-]{36}$' THEN (SELECT chatwoot_conversation_id FROM public.conversations WHERE id = $1::uuid LIMIT 1) ELSE $1 END AS chatwoot_conversation_id;",
+        "options": {
+          "queryReplacement": "={{ [ $('Validate Input').first().json.conversation_id ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Build Context": {
+      "main": [
+        [
+          {
+            "node": "Get Current Labels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Current Labels": {
+      "main": [
+        [
+          {
+            "node": "Merge Labels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Labels": {
+      "main": [
+        [
+          {
+            "node": "Set Labels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Labels": {
+      "main": [
+        [
+          {
+            "node": "Has Assignment?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Assignment?": {
+      "main": [
+        [
+          {
+            "node": "POST Assignment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has Private Note?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Private Note?": {
+      "main": [
+        [
+          {
+            "node": "POST Private Note",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Private Note": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Assignment": {
+      "main": [
+        [
+          {
+            "node": "POST Set Assignee",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Set Assignee": {
+      "main": [
+        [
+          {
+            "node": "Has Private Note?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Chatwoot Id": {
+      "main": [
+        [
+          {
+            "node": "Build Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On Tool Call": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Input Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input Valid?": {
+      "main": [
+        [
+          {
+            "node": "Resolve Chatwoot Id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Kmdx9C76KtORuOFh",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  }
+}
