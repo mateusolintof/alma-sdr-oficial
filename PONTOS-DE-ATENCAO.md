@@ -51,7 +51,7 @@
 - **Estado atual (verificado 2026-06-10):** vivo == `02_MARIANA_Agent.json` == `.system-prompt.txt`, **byte-a-byte** (18455 chars; "30 minutos" 5×, "45min" 0×). Em sync desde os commits `6cb137c` (prompt real 30min) + `b76508d` (.txt legível). O "45min" que apareceu numa leitura inicial veio do snapshot defasado `0c9c2a4` (pré-atualização), não do vivo — confirmado por git.
 - **Status:** RESOLVIDO/consistente — entrada de **convenção**: prompt se lê do vivo; repo (`.json` + `.system-prompt.txt`) se re-exporta quando diverge.
 
-### [2026-06-10] Calendar: nós googleCalendar sem `resource`/`operation` (Get FreeBusy quebrava o `list_slots`) — bug PRÉ-EXISTENTE, achado por teste real
+### [2026-06-10] Calendar: `Get FreeBusy` quebrava o `list_slots` — 3 causas (resourceLocator por expressão + `resource`/`operation` faltando + 0 itens em agenda livre) — bugs PRÉ-EXISTENTES, achados por teste real
 
 - **Sintoma:** 1º teste real (`mode=list_slots`, lead sem e-mail) → execução #3066 `error` no nó **`Get FreeBusy`**: *"Calendar parameter's value is invalid. This is likely because the URL entered is incorrect"* (no `extractValue` do resourceLocator).
 - **Causa-raiz (DUAS, descobertas em sequência por execução real):**
@@ -60,6 +60,11 @@
 - **Fix REAL (live, REST PUT — re-verificado):** **`calendar` → modo `list`, valor literal `primary`** (`{__rl,mode:'list',value:'primary',cachedResultName:'primary'}`) nos 4 nós googleCalendar (= o que a UI gera ao escolher o calendário da lista; sem regex no caminho). + `resource`/`operation` explícitos (fix #1). Attendees D1 e reorder D2 intactos.
 - **Status:** o erro `"Calendar parameter's value is invalid"` está **estruturalmente eliminado** (modo `list` não chama `executeRegexExtractValue`). **Não exercido em runtime ainda:** a validade do OAuth da credencial `google_calendar` (o erro sempre estourava ANTES da chamada ao Google) — se o token estiver expirado, daria um erro **diferente** (auth), não esse.
 - **Lição:** resourceLocator (`__rl`) **NUNCA** deve ter valor por **expressão** quando o modo tem regex (`id`/`url`) — o n8n casa a regex no texto cru. Usar modo **`list`** com literal, ou um valor que case a regex do modo.
+- **3ª causa — falha SILENCIOSA (achada no teste do `schedule_meeting`, 2026-06-10):**
+  - **Sintoma:** `list_slots` volta **vazio** mesmo com a agenda do Marco **livre** — sem erro nenhum.
+  - **Causa:** `Get FreeBusy` (operation `availability`, `outputFormat:bookedSlots`) **emite 0 itens** quando não há período busy → a branch principal **morre** antes do `Compute Available Slots`/`Response Slots` (mesma família "nó que retorna 0 linhas/itens **PARA** o fluxo").
+  - **Fix (live, REST PUT — verificado em runtime, commit `c0d6e27`):** `alwaysOutputData:true` no `Get FreeBusy` → sempre flui 1 item; o `Compute` já trata `bookedSlots || []` e calcula os slots a partir de booked vazio. Execução real pós-fix: `list_slots` → **3 slots `{label, slot_iso}` reais** da agenda.
+  - **À prova de regressão:** se alguém recriar/refatorar o `Get FreeBusy`, **re-aplicar `alwaysOutputData:true`** — é comportamento específico do n8n que some fácil num rebuild e não dá erro (só esvazia o `list_slots`).
 
 ### [2026-06-10] V-X tail — ordem de escrita DB-first + FK-safety + durabilidade do enriquecimento (D-2, D-4, D-6)
 
