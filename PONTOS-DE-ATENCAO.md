@@ -8,6 +8,13 @@
 
 ## Abertos
 
+### [2026-06-10] Não há wiring que SETA `do_not_contact` (opt-out do lead não é capturado) — gate de reativação do Followup
+
+- **Lógica violada:** o lead pode pedir pra parar de receber mensagens; isso precisa virar `contacts.do_not_contact=true` pra ser respeitado. Hoje o flag é **lido/respeitado** em 4 lugares (Inbound `Gate`→`opt_out`, Inbound `Resolve State`, Pesquisador `Proactive Guard`, Followup `Pick Eligible`), mas **NENHUM nó o ESCREVE**.
+- **Por que importa:** quando o `Followup_Scheduler` for reativado, ele manda templates **MARKETING** (e o `followup_d7` literalmente convida "caso prefira não receber mais nenhum contato…"); sem captura do opt-out, leads que pedem pra sair continuam recebendo → risco de compliance e de qualidade do número no WhatsApp.
+- **Estado atual (verificado 2026-06-10, grep em 9 WFs):** o Agent (`720ctWGuuJg3EyRx`) não tem tool nem caminho que escreva `do_not_contact`.
+- **Status:** ABERTO — **gate de reativação do Followup.** Recomendação: tool do Agent `marcar_opt_out(contact_id)` → callable que faz `UPDATE contacts SET do_not_contact=true` (+ `events('opt_out')`). Feature semântica do Agent (detecção de intenção), a ser feita deliberadamente.
+
 ### [2026-06-09] `Merge Labels` pode apagar labels existentes se o GET falhar (Chatwoot_Sync)
 
 - **Lógica violada:** o `Tool_Chatwoot_Sync` é o writer único de labels — aplicar/remover deve **preservar** as demais. Hoje `Get Current Labels` tem `neverError:true`; se a API do Chatwoot falhar, `current` cai pra `[]` e o `Set Labels` (POST) **substitui o conjunto inteiro** por só `labels_add` → perde as labels que o time humano usa pra filtrar.
