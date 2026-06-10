@@ -20,11 +20,16 @@
 - **Lógica violada:** o `salvar_info` deve sempre retornar resultado honesto ao LLM (`{ok, saved_keys, ignored_keys}`). O nó `Load Contact CID` é um `SELECT` que retorna **0 linhas** se o `contact_id` não existir → para o fluxo **antes** do `Done` (sem `alwaysOutputData`), e o agente fica sem retorno.
 - **Por que importa:** caminho de borda (contato stale/recém-criado); na prática o `contact_id` é injetado de linha real, então quase nunca dispara — mas é uma parada silenciosa possível.
 - **Estado atual (verificado V-C):** latente, protegido só pelo contrato upstream.
-- **Status:** ABERTO (não-bloqueante; fix trivial = `alwaysOutputData:true` no `Load Contact CID`/`Load Full Profile`, ou ramo de erro).
+- **Status:** ABERTO (não-bloqueante; fix trivial = `alwaysOutputData:true` no `Load Contact CID`/`Load Full Profile`, ou ramo de erro). *(Mesma família: `Calendar → Load Conv Window` SELECT sem `alwaysOutputData` pararia o create se a conversa não existir — verificado V-D, contract-protegido.)*
 
 ---
 
 ## Resolvidos
+
+### [2026-06-09] Lead não recebia convite de calendário; `lead_id` vestigial no Calendar (P0-4, Cluster D)
+
+- **Lógica violada:** o agente coletava `lead_email` e o trigger do Calendar o declarava, mas o `Create Event` **nunca** usava — só o Marco tinha o evento; o lead não recebia convite. E `lead_id` era declarado no trigger sem nenhum nó usá-lo (o `Persist Agendamento` resolve o lead por `conversation_id`).
+- **Como foi resolvido (live, V-D PASS 5/5):** decisão do dono = convite **só pro lead** (`sendUpdates:'externalOnly'`). `Build Context` passou a computar `attendees = leadEmail ? [leadEmail] : []` (regex valida o e-mail; vazio/malformado → `[]`, evento criado sem convidado, sem quebrar o booking — confirmado no código-fonte do nó que exige array de strings). `Create Event.additionalFields` ganhou `attendees` (expr→array) + `sendUpdates:'externalOnly'`. `lead_id` removido do trigger (o resolvido pelo `Persist` permanece). Ressalva runtime: a resolução da expr-de-campo→array só fecha 100% com 1 booking real (padrão idêntico já roda no `Apply Label + Team`). Ver `docs/PLANO-AUDITORIA-AGENT.md`.
 
 ### [2026-06-09] Callables sem Validate Input / sem `{ok:false}` / `events` faltando / event-writes não FK-safe (P1-1/2/3, Cluster C+H)
 
