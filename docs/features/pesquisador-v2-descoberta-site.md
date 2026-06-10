@@ -46,7 +46,7 @@ Já implementado da visão:
 
 | Capacidade | Veredito | Como (com fonte) |
 |---|---|---|
-| **Web search nativo OpenAI no n8n** | FÁCIL **se n8n ≥ 1.117.0** | OpenAI node V2 expõe **Responses API** com built-in tools (**Web Search**, File Search, MCP, Code Interpreter). Só funciona com **AI Agent + OpenAI Chat Model** (toggle "use responses API"), **não** com Basic LLM Chain. ([docs n8n OpenAI text-operations]). Permite `allowed_domains` + região BR. **<1.117 → HTTP Request à Responses API com `tools:[{type:"web_search"}]`.** ⚠️ **Confirmar a versão do n8n self-hosted** (gate). |
+| **Web search nativo OpenAI no n8n** | **FÁCIL — CONFIRMADO disponível** (print 2026-06-10) | ✅ **Disponível na instância de vocês.** No `OpenAI Chat Model`: toggle **`Use Responses API`** (ON) → seção **Built-in Tools → `Web Search`** (com **`Search Context Size`** = low/medium/high e **`Web Search Allowed Domains`** = restringir fontes, ex.: domínios BR) → botão **`Add Built-in Tool`**. Funciona com **`gpt-5.4-mini`** (modelo do projeto). Só funciona combinado com **AI Agent + OpenAI Chat Model**, não com Basic LLM Chain. Para "achar o site pelo nome do negócio", é o caminho mais barato/limpo (sem Google Places). |
 | **Múltiplos links do bio IG** | FÁCIL | `apify/instagram-profile-scraper` já retorna **`externalUrls[]`** (array de `{title,url,link_type}`), além de `externalUrl`/`externalUrlShimmed`. **Ler o array**, não só o singular. |
 | **Resolver Linktree → site real** | MÉDIO | **Firecrawl `formats:["links"]`** (render JS, 1 crédito) extrai todos os links de dentro → filtrar **denylist de agregadores** → **gpt-5.4-mini** desempata "qual é o site oficial" com o nome do negócio no contexto. (Alternativa cara: Firecrawl `formats:["json"]` com schema = 5 créditos, classifica pronto.) |
 | **Google Business Profile (site+categoria+telefone+reviews+horário)** | **COMPLEXO-v2** | **Google Places API (New)** `places:searchText` + `places/{id}` com `X-Goog-FieldMask`. Pedir **`websiteUri`/telefone/rating força tier Enterprise** → Text Search + Place Details Enterprise ≈ **$52–55/1.000 leads**. Free tier Enterprise só 1.000/mês. **v1: não usar como fonte do site.** Alternativa: SerpApi (`google_maps`). |
@@ -76,7 +76,7 @@ Já implementado da visão:
 ---
 
 ## 5. Pré-requisitos / decisões abertas
-- [ ] **Confirmar versão do n8n** (`/rest/settings` não expôs `versionCli` por API; checar no editor → gate do web search nativo).
+- [x] ~~Confirmar versão do n8n~~ → **RESOLVIDO (print 2026-06-10):** web search nativo (Responses API) **disponível** no `OpenAI Chat Model` com gpt-5.4-mini. Gate liberado.
 - [ ] Orçamento Firecrawl (1 crédito/link-scrape; 5 se json-extract) e teto de uso.
 - [ ] Política Google Places: confirmar que fica **só no v2** (custo Enterprise por field-mask).
 - [ ] Validar `externalUrls[]` no ator Apify em uso (campo/forma reais no dataset de saída).
