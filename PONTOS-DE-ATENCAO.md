@@ -8,11 +8,33 @@
 
 ## Abertos
 
-*(Nenhum ponto aberto no momento.)*
+### [2026-06-09] `Merge Labels` pode apagar labels existentes se o GET falhar (Chatwoot_Sync)
+
+- **Lógica violada:** o `Tool_Chatwoot_Sync` é o writer único de labels — aplicar/remover deve **preservar** as demais. Hoje `Get Current Labels` tem `neverError:true`; se a API do Chatwoot falhar, `current` cai pra `[]` e o `Set Labels` (POST) **substitui o conjunto inteiro** por só `labels_add` → perde as labels que o time humano usa pra filtrar.
+- **Por que importa:** observabilidade/handoff humano dependem das labels; uma falha transitória do GET não pode zerar o estado visível ao time.
+- **Estado atual (verificado V-C):** latente — `Merge Labels` faz `current = $input.first().json.payload || []`; sem o GET, vira `[]`. Não há guard de "GET ok antes de regravar".
+- **Status:** ABERTO (não-bloqueante; candidato a uma próxima passada — ex.: pular o `Set Labels` quando o GET não retornou 200, ou só aplicar diff aditivo).
+
+### [2026-06-09] `Save_Info → Load Contact CID` (SELECT) trava o fluxo se o contato não existir
+
+- **Lógica violada:** o `salvar_info` deve sempre retornar resultado honesto ao LLM (`{ok, saved_keys, ignored_keys}`). O nó `Load Contact CID` é um `SELECT` que retorna **0 linhas** se o `contact_id` não existir → para o fluxo **antes** do `Done` (sem `alwaysOutputData`), e o agente fica sem retorno.
+- **Por que importa:** caminho de borda (contato stale/recém-criado); na prática o `contact_id` é injetado de linha real, então quase nunca dispara — mas é uma parada silenciosa possível.
+- **Estado atual (verificado V-C):** latente, protegido só pelo contrato upstream.
+- **Status:** ABERTO (não-bloqueante; fix trivial = `alwaysOutputData:true` no `Load Contact CID`/`Load Full Profile`, ou ramo de erro).
 
 ---
 
 ## Resolvidos
+
+### [2026-06-09] Callables sem Validate Input / sem `{ok:false}` / `events` faltando / event-writes não FK-safe (P1-1/2/3, Cluster C+H)
+
+- **Lógica violada:** o contrato de callable (`docs/contracts/callables.md`) exige, em **todo** sub-workflow: nó **Validate Input** como 1º nó pós-trigger (inputs crus normalizados/validados num lugar só), saída **`{ok:false,error}`** em falha de negócio (o LLM lê e ajusta a fala), e `events` nas transições. 5 callables divergiam (cada um lia o trigger por conta própria, retornava só `{ok:true}`, e Tool_DB/Enrich não gravavam evento).
+- **Como foi resolvido (live, REST PUT, verificado V-C 5/5 PASS):**
+  - **Tool_DB** (`i3taPBbO9FXre3NB`): `action` morto removido (single-purpose); `Validate Input`; `Seed Followup` virou **1 statement CTE** que sempre retorna 1 linha (`lead_found`/`seeded`/`already_scheduled`) e grava `events('followup_seeded')` atômico; `Done` distingue `lead_not_found` (ok:false) de `already_scheduled` (ok:true,seeded:false) de `seeded`. **(fecha Cluster H.)**
+  - **Enrich** (`tfvYiYNvLy9E2vJs`): `Validate Input` (4 inputs); `Normalize IG` removido → **normalização de IG vira fonte única no Pesquisador** (`Build Targets`); `events('enrichment_started'|'enrichment_skipped')` nos ramos certos; guard null-safe + janela 15min; `Fire Pesquisador` segue async (`waitForSubWorkflow:false`); `Done` → `{ok,enriched,reason}`.
+  - **Chatwoot_Sync** (`vue9B9uKlP4pmFvO`): `Validate Input` (6 inputs) + gate `Input Valid?`; os 7 nós passaram a ler do Validate (não mais do trigger); `assignee_user_id` deixou de ser input morto (honrado, com fallback documentado team→assignee `6→4 Mariana / outros→2 Marco`); `Build Response` → `{ok,error}`.
+  - **Handoff** (`fm9yChgcrPXd95e9`): `Log Handoff Event` blindado contra FK (`conversation_id` via subquery → id real ou NULL), uniformizando o padrão event-write FK-safe dos 3.
+- **Verificação:** SQLs validados em `BEGIN…ROLLBACK` (seed, edge uuid vazio/fake, FK-safe); verificador cego **V-C** confirmou Validate/`{ok:false}`/events/queryReplacement-array nos 5 + whitelist do `salvar_info` idêntica ao vocabulário do prompt. Ver `docs/PLANO-AUDITORIA-AGENT.md`.
 
 ### [2026-06-09] `set_label_and_attr` reatribuía team/agente numa chamada "só label" (P0-1)
 
