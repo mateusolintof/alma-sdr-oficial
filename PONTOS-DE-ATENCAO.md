@@ -44,6 +44,13 @@
 
 ## Resolvidos
 
+### [2026-06-10] Fonte da verdade do prompt do Agent = `systemMessage` VIVO do `Mariana SDR Agent` (02_Agent) — a call é de 30 minutos
+
+- **Decisão fechada:** a call com o Marco é de **30 minutos**. O `systemMessage` vivo do nó `Mariana SDR Agent` (`720ctWGuuJg3EyRx`) diz **30 minutos** em todo lugar (identidade, convite, exemplos) e o `Build Context` do Calendar (`durationMinutes:30`) bate com isso — **vivo e booking consistentes em 30**.
+- **Fonte da verdade:** o `systemMessage` **vivo** é a régua do prompt. O repo é espelho e deve refletir o vivo em **dois** arquivos: `workflows/02_MARIANA_Agent.json` (campo `systemMessage`) **e** o companion `workflows/02_MARIANA_Agent.system-prompt.txt` (mesmo texto, quebras de linha reais, sem o `=` inicial). **Re-exportar os dois do vivo sempre que divergirem** (regra `workflows/`). Toda leitura/citação de prompt sai do vivo (ou do `.txt` recém-exportado), nunca de cópia antiga.
+- **Estado atual (verificado 2026-06-10):** vivo == `02_MARIANA_Agent.json` == `.system-prompt.txt`, **byte-a-byte** (18455 chars; "30 minutos" 5×, "45min" 0×). Em sync desde os commits `6cb137c` (prompt real 30min) + `b76508d` (.txt legível). O "45min" que apareceu numa leitura inicial veio do snapshot defasado `0c9c2a4` (pré-atualização), não do vivo — confirmado por git.
+- **Status:** RESOLVIDO/consistente — entrada de **convenção**: prompt se lê do vivo; repo (`.json` + `.system-prompt.txt`) se re-exporta quando diverge.
+
 ### [2026-06-10] Calendar: nós googleCalendar sem `resource`/`operation` (Get FreeBusy quebrava o `list_slots`) — bug PRÉ-EXISTENTE, achado por teste real
 
 - **Sintoma:** 1º teste real (`mode=list_slots`, lead sem e-mail) → execução #3066 `error` no nó **`Get FreeBusy`**: *"Calendar parameter's value is invalid. This is likely because the URL entered is incorrect"* (no `extractValue` do resourceLocator).
