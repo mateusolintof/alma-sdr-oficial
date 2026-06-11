@@ -1,7 +1,5 @@
 {
-  "id": "FIA7Ft9fTdk8gtjv",
   "name": "04_MARIANA_Followup_Scheduler",
-  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -145,8 +143,8 @@
         "options": {
           "response": {
             "response": {
-              "neverError": true,
-              "fullResponse": true
+              "fullResponse": true,
+              "neverError": true
             }
           }
         }
@@ -215,8 +213,7 @@
     },
     {
       "parameters": {
-        "options": {},
-        "batchSize": 1
+        "options": {}
       },
       "id": "6a4444ed-afc8-413e-87fb-20f2f74c9502",
       "name": "Loop Per Follow-Up",
@@ -239,8 +236,8 @@
         "options": {
           "response": {
             "response": {
-              "neverError": true,
-              "fullResponse": true
+              "fullResponse": true,
+              "neverError": true
             }
           }
         }
@@ -341,19 +338,12 @@
       }
     },
     {
-      "id": "send-ok-check",
-      "name": "Send OK?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        2096,
-        304
-      ],
       "parameters": {
         "conditions": {
           "combinator": "and",
           "options": {
             "caseSensitive": true,
+            "leftValue": "",
             "typeValidation": "loose",
             "version": 2
           },
@@ -370,55 +360,64 @@
           ]
         },
         "options": {}
-      }
+      },
+      "id": "send-ok-check",
+      "name": "Send OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2096,
+        304
+      ]
     },
     {
-      "id": "mark-fu-failed",
-      "name": "Mark Follow-Up Failed",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        2256,
-        474
-      ],
-      "credentials": {
-        "postgres": {
-          "id": "OlL4VlfoQCVs4XZa",
-          "name": "supabase"
-        }
-      },
       "parameters": {
         "operation": "executeQuery",
         "query": "UPDATE public.follow_ups SET status = CASE WHEN attempt_count < 3 THEN 'scheduled' ELSE 'failed' END, due_at = CASE WHEN attempt_count < 3 THEN now() + interval '1 hour' ELSE due_at END, last_error = $2, updated_at = now() WHERE id = $1::uuid;",
         "options": {
           "queryReplacement": "={{ [ $('Compute Window 24h').first().json.id, ('http_' + ($json.statusCode || '?') + ' ' + JSON.stringify($json.body || {})).slice(0,480) ] }}"
         }
-      }
-    },
-    {
-      "id": "log-fu-failed",
-      "name": "Log Followup Failed",
+      },
+      "id": "mark-fu-failed",
+      "name": "Mark Follow-Up Failed",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        2436,
-        474
+        2256,
+        480
       ],
       "credentials": {
         "postgres": {
           "id": "OlL4VlfoQCVs4XZa",
           "name": "supabase"
         }
-      },
+      }
+    },
+    {
       "parameters": {
         "operation": "executeQuery",
         "query": "INSERT INTO public.events (event_type, conversation_id, payload) VALUES ('followup_failed', (SELECT id FROM public.conversations WHERE chatwoot_conversation_id = $1::text LIMIT 1), $2::jsonb);",
         "options": {
           "queryReplacement": "={{ [ $('Compute Window 24h').first().json.chatwoot_conversation_id, JSON.stringify({ tipo: $('Compute Window 24h').first().json.tipo, template_key: $('Compute Window 24h').first().json.template_key, attempt: $('Compute Window 24h').first().json.attempt_count }) ] }}"
         }
+      },
+      "id": "log-fu-failed",
+      "name": "Log Followup Failed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2448,
+        480
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
       }
     }
   ],
+  "pinData": {},
   "connections": {
     "Every 15 minutes": {
       "main": [
@@ -625,16 +624,25 @@
       ]
     }
   },
+  "active": false,
   "settings": {
     "executionOrder": "v1",
+    "binaryMode": "separate",
     "availableInMCP": true,
     "errorWorkflow": "Kmdx9C76KtORuOFh",
-    "binaryMode": "separate",
     "timeSavedMode": "fixed",
     "saveDataErrorExecution": "all",
     "saveDataSuccessExecution": "all",
     "saveExecutionProgress": true,
     "saveManualExecutions": true,
     "callerPolicy": "workflowsFromSameOwner"
-  }
+  },
+  "versionId": "5fb1a2d8-5bc3-4b8a-98c4-f8eb54b0d66a",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "966dd47fae8b7273fe05ecc914d1f9cc7b4d730edea1c15f5c34444fb46bec82"
+  },
+  "id": "FIA7Ft9fTdk8gtjv",
+  "tags": []
 }

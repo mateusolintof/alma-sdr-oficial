@@ -1,7 +1,5 @@
 {
-  "id": "DB1yfnMEtFvVzeM1",
   "name": "03_MARIANA_Tool_Save_Info",
-  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -35,7 +33,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        112,
+        224,
         0
       ]
     },
@@ -52,7 +50,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        224,
+        448,
         0
       ],
       "credentials": {
@@ -75,7 +73,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        448,
+        672,
         0
       ],
       "credentials": {
@@ -98,7 +96,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        672,
+        896,
         0
       ],
       "credentials": {
@@ -130,7 +128,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        896,
+        1120,
         0
       ],
       "credentials": {
@@ -178,7 +176,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1120,
+        1344,
         0
       ]
     },
@@ -198,6 +196,7 @@
       "name": "Sticky Note"
     }
   ],
+  "pinData": {},
   "connections": {
     "On Save Info Call": {
       "main": [
@@ -266,6 +265,7 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -274,5 +274,11 @@
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true,
     "saveExecutionProgress": true
-  }
+  },
+  "versionId": "017a5811-d5bc-4b7c-b697-b7bc30be18e8",
+  "meta": {
+    "instanceId": "966dd47fae8b7273fe05ecc914d1f9cc7b4d730edea1c15f5c34444fb46bec82"
+  },
+  "id": "DB1yfnMEtFvVzeM1",
+  "tags": []
 }

@@ -1,20 +1,18 @@
 {
-  "id": "tfvYiYNvLy9E2vJs",
   "name": "03_MARIANA_Tool_Enrich",
-  "active": true,
   "nodes": [
     {
+      "parameters": {
+        "jsCode": "const t = $('On Enrich Call').first().json;\nconst contact_id = String(t.contact_id == null ? '' : t.contact_id).trim();\nconst conversation_id = String(t.conversation_id == null ? '' : t.conversation_id).trim();\nconst chatwoot_conversation_id = String(t.chatwoot_conversation_id == null ? '' : t.chatwoot_conversation_id).trim();\nconst instagram = String(t.instagram == null ? '' : t.instagram).trim();\nlet error = null;\nif (!contact_id) error = 'missing_contact_id';\nelse if (!instagram) error = 'missing_instagram';\nreturn [{ json: { contact_id, conversation_id, chatwoot_conversation_id, instagram, valid: error === null, error } }];"
+      },
       "id": "validate-input-enrich",
       "name": "Validate Input",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -812,
-        80
-      ],
-      "parameters": {
-        "jsCode": "const t = $('On Enrich Call').first().json;\nconst contact_id = String(t.contact_id == null ? '' : t.contact_id).trim();\nconst conversation_id = String(t.conversation_id == null ? '' : t.conversation_id).trim();\nconst chatwoot_conversation_id = String(t.chatwoot_conversation_id == null ? '' : t.chatwoot_conversation_id).trim();\nconst instagram = String(t.instagram == null ? '' : t.instagram).trim();\nlet error = null;\nif (!contact_id) error = 'missing_contact_id';\nelse if (!instagram) error = 'missing_instagram';\nreturn [{ json: { contact_id, conversation_id, chatwoot_conversation_id, instagram, valid: error === null, error } }];"
-      }
+        -768,
+        48
+      ]
     },
     {
       "parameters": {
@@ -41,7 +39,7 @@
       "typeVersion": 1.1,
       "position": [
         -992,
-        80
+        48
       ]
     },
     {
@@ -58,7 +56,7 @@
       "typeVersion": 2.6,
       "position": [
         -544,
-        80
+        48
       ],
       "credentials": {
         "postgres": {
@@ -96,7 +94,7 @@
       "typeVersion": 2.2,
       "position": [
         -320,
-        80
+        48
       ]
     },
     {
@@ -166,8 +164,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        -96,
-        0
+        128,
+        -48
       ]
     },
     {
@@ -201,57 +199,58 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        176,
-        208
+        352,
+        48
       ]
     },
     {
-      "id": "log-enrich-started",
-      "name": "Log Started",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        -184,
-        -40
-      ],
-      "credentials": {
-        "postgres": {
-          "id": "OlL4VlfoQCVs4XZa",
-          "name": "supabase"
-        }
-      },
       "parameters": {
         "operation": "executeQuery",
         "query": "INSERT INTO public.events (event_type, conversation_id, contact_id, payload)\nVALUES (\n  $3,\n  (SELECT id FROM public.conversations WHERE id = NULLIF(btrim($1),'')::uuid),\n  (SELECT id FROM public.contacts WHERE id = NULLIF(btrim($2),'')::uuid),\n  $4::jsonb\n);",
         "options": {
           "queryReplacement": "={{ [ $('Validate Input').first().json.conversation_id, $('Validate Input').first().json.contact_id, 'enrichment_started', JSON.stringify({ instagram: $('Validate Input').first().json.instagram }) ] }}"
         }
-      }
-    },
-    {
-      "id": "log-enrich-skipped",
-      "name": "Log Skipped",
+      },
+      "id": "log-enrich-started",
+      "name": "Log Started",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        -184,
-        200
+        -96,
+        -48
       ],
       "credentials": {
         "postgres": {
           "id": "OlL4VlfoQCVs4XZa",
           "name": "supabase"
         }
-      },
+      }
+    },
+    {
       "parameters": {
         "operation": "executeQuery",
         "query": "INSERT INTO public.events (event_type, conversation_id, contact_id, payload)\nVALUES (\n  $3,\n  (SELECT id FROM public.conversations WHERE id = NULLIF(btrim($1),'')::uuid),\n  (SELECT id FROM public.contacts WHERE id = NULLIF(btrim($2),'')::uuid),\n  $4::jsonb\n);",
         "options": {
           "queryReplacement": "={{ [ $('Validate Input').first().json.conversation_id, $('Validate Input').first().json.contact_id, 'enrichment_skipped', JSON.stringify({ reason: ($('Validate Input').first().json.valid ? 'already_enriched' : $('Validate Input').first().json.error) }) ] }}"
         }
+      },
+      "id": "log-enrich-skipped",
+      "name": "Log Skipped",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        128,
+        144
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
       }
     }
   ],
+  "pinData": {},
   "connections": {
     "On Enrich Call": {
       "main": [
@@ -338,6 +337,7 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -345,5 +345,13 @@
     "errorWorkflow": "Kmdx9C76KtORuOFh",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true
-  }
+  },
+  "versionId": "b93ac336-cccf-4c59-be50-f206efc5e907",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "966dd47fae8b7273fe05ecc914d1f9cc7b4d730edea1c15f5c34444fb46bec82"
+  },
+  "id": "tfvYiYNvLy9E2vJs",
+  "tags": []
 }

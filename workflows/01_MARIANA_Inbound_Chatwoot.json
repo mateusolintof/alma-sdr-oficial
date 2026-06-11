@@ -1,7 +1,5 @@
 {
-  "id": "w6WRHPOamLdayxaY",
   "name": "01_MARIANA_Inbound_Chatwoot",
-  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -554,7 +552,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ content: 'Oi! Recebi sua mensagem 😊 Só um instante que já te respondo certinho.', message_type: 'outgoing' }) }}",
+        "jsonBody": "={{ JSON.stringify({ content: 'Oi! Recebi sua mensagem. Só um instante que já te respondo certinho.', message_type: 'outgoing' }) }}",
         "options": {
           "response": {
             "response": {
@@ -591,8 +589,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        -2896,
-        64
+        -3008,
+        448
       ],
       "credentials": {
         "postgres": {
@@ -951,6 +949,7 @@
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Webhook Chatwoot": {
       "main": [
@@ -1351,13 +1350,22 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
+    "binaryMode": "separate",
     "saveExecutionProgress": true,
     "errorWorkflow": "Kmdx9C76KtORuOFh",
-    "binaryMode": "separate",
     "timeSavedMode": "fixed",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true
-  }
+  },
+  "versionId": "0486ef89-dce9-475a-b356-8226d1316e93",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "966dd47fae8b7273fe05ecc914d1f9cc7b4d730edea1c15f5c34444fb46bec82"
+  },
+  "id": "w6WRHPOamLdayxaY",
+  "tags": []
 }

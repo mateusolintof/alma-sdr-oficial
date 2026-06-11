@@ -1,7 +1,5 @@
 {
-  "id": "Zc10Av1eOdwwUy4I",
   "name": "MARIANA_Health_Check",
-  "active": false,
   "nodes": [
     {
       "parameters": {
@@ -295,6 +293,7 @@
       "onError": "continueRegularOutput"
     }
   ],
+  "pinData": {},
   "connections": {
     "Every 10 minutes": {
       "main": [
@@ -437,10 +436,20 @@
       ]
     }
   },
+  "active": false,
   "settings": {
     "executionOrder": "v1",
+    "binaryMode": "separate",
     "availableInMCP": true,
-    "errorWorkflow": "Kmdx9C76KtORuOFh",
-    "binaryMode": "separate"
-  }
+    "errorWorkflow": "Kmdx9C76KtORuOFh"
+  },
+  "versionId": "cc2bab90-9ef1-4ae9-91d5-258f6680bdea",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "966dd47fae8b7273fe05ecc914d1f9cc7b4d730edea1c15f5c34444fb46bec82"
+  },
+  "id": "Zc10Av1eOdwwUy4I",
+  "tags": []
 }

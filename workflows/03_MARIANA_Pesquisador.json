@@ -1,7 +1,5 @@
 {
-  "id": "SACdvgzHgmRx8bAD",
   "name": "03_MARIANA_Pesquisador",
-  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -28,7 +26,7 @@
       "typeVersion": 1.1,
       "position": [
         -2480,
-        256
+        560
       ]
     },
     {
@@ -41,7 +39,7 @@
       "typeVersion": 2,
       "position": [
         -2256,
-        256
+        560
       ]
     },
     {
@@ -58,7 +56,7 @@
       "typeVersion": 2.6,
       "position": [
         -2032,
-        256
+        560
       ],
       "credentials": {
         "postgres": {
@@ -71,8 +69,8 @@
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "apifyApi",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ ({ directUrls: [ $('Build Targets').first().json.profileUrl ], resultsType: 'details', resultsLimit: 1 }) }}",
@@ -91,12 +89,16 @@
       "typeVersion": 4.4,
       "position": [
         -1808,
-        256
+        560
       ],
       "credentials": {
         "httpHeaderAuth": {
           "id": "KaHVkNBYRL9Zyhtg",
           "name": "apify"
+        },
+        "apifyApi": {
+          "id": "zvCIY9nZq5uFhFB8",
+          "name": "Apify account"
         }
       },
       "onError": "continueErrorOutput"
@@ -105,8 +107,8 @@
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "apifyApi",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ ({ directUrls: [ $('Build Targets').first().json.profileUrl ], resultsType: 'posts', resultsLimit: 30 }) }}",
@@ -124,14 +126,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        -1584,
-        256
+        -1600,
+        464
       ],
       "executeOnce": true,
       "credentials": {
         "httpHeaderAuth": {
           "id": "KaHVkNBYRL9Zyhtg",
           "name": "apify"
+        },
+        "apifyApi": {
+          "id": "zvCIY9nZq5uFhFB8",
+          "name": "Apify account"
         }
       },
       "onError": "continueErrorOutput"
@@ -139,9 +145,9 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.apify.com/v2/acts/apify~instagram-reel-scraper/run-sync-get-dataset-items",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
+        "url": "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "apifyApi",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ ({ username: [ $('Build Targets').first().json.handle ], resultsLimit: 5, includeTranscript: true }) }}",
@@ -159,14 +165,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        -1360,
-        256
+        -1376,
+        384
       ],
       "executeOnce": true,
       "credentials": {
         "httpHeaderAuth": {
           "id": "KaHVkNBYRL9Zyhtg",
           "name": "apify"
+        },
+        "apifyApi": {
+          "id": "zvCIY9nZq5uFhFB8",
+          "name": "Apify account"
         }
       },
       "onError": "continueErrorOutput"
@@ -180,8 +190,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -464,
-        256
+        -480,
+        48
       ]
     },
     {
@@ -199,8 +209,8 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
-        208,
-        0
+        224,
+        -256
       ],
       "onError": "continueErrorOutput"
     },
@@ -222,8 +232,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.5,
       "position": [
-        208,
-        224
+        224,
+        0
       ],
       "credentials": {
         "anthropicApi": {
@@ -242,8 +252,8 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        400,
-        208
+        432,
+        48
       ]
     },
     {
@@ -260,8 +270,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        784,
-        112
+        992,
+        -400
       ],
       "credentials": {
         "postgres": {
@@ -274,8 +284,8 @@
     {
       "parameters": {
         "url": "={{ 'https://r.jina.ai/' + ($('Apify Profile').first().json.externalUrl || '') }}",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "jinaAiApi",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -308,14 +318,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        -1136,
-        256
+        -1168,
+        288
       ],
       "executeOnce": true,
       "credentials": {
         "httpHeaderAuth": {
           "id": "odlNzlPoQpQ7VK97",
           "name": "jina"
+        },
+        "jinaAiApi": {
+          "id": "pRbqQXVKCHC9neIZ",
+          "name": "Jina AI account"
         }
       },
       "onError": "continueErrorOutput"
@@ -341,8 +355,8 @@
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.2,
       "position": [
-        -688,
-        256
+        -720,
+        144
       ],
       "credentials": {
         "googlePalmApi": {
@@ -365,7 +379,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1728,
+        1680,
         -48
       ],
       "credentials": {
@@ -472,7 +486,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        1968,
+        1904,
         -48
       ]
     },
@@ -492,7 +506,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2208,
+        2128,
         -48
       ],
       "credentials": {
@@ -515,8 +529,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1008,
-        112
+        1328,
+        -416
       ],
       "credentials": {
         "postgres": {
@@ -547,8 +561,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        1232,
-        112
+        1616,
+        -416
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -567,8 +581,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -912,
-        256
+        -960,
+        176
       ]
     },
     {
@@ -581,7 +595,7 @@
       "typeVersion": 2,
       "position": [
         -240,
-        256
+        48
       ]
     },
     {
@@ -613,7 +627,7 @@
       "typeVersion": 2.2,
       "position": [
         -16,
-        256
+        192
       ]
     },
     {
@@ -630,8 +644,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        272,
-        400
+        448,
+        512
       ],
       "credentials": {
         "postgres": {
@@ -650,8 +664,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        560,
-        112
+        704,
+        -400
       ]
     },
     {
@@ -683,34 +697,35 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1456,
-        112
+        1920,
+        -336
       ]
     },
     {
-      "id": "mark-enrich-error",
-      "name": "Mark Enrich Error",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        1044,
-        312
-      ],
-      "credentials": {
-        "postgres": {
-          "id": "OlL4VlfoQCVs4XZa",
-          "name": "supabase"
-        }
-      },
       "parameters": {
         "operation": "executeQuery",
         "query": "WITH upd AS (\n  UPDATE public.enriquecimento SET status='error', last_run_at=now()\n  WHERE contact_id = NULLIF(btrim($1),'')::uuid\n  RETURNING contact_id\n)\nINSERT INTO public.events (event_type, conversation_id, contact_id, payload)\nSELECT 'enrichment_error',\n  (SELECT id FROM public.conversations WHERE id = NULLIF(btrim($2),'')::uuid),\n  upd.contact_id,\n  jsonb_build_object('at', now()::text)\nFROM upd;",
         "options": {
           "queryReplacement": "={{ [ $('Build Targets').first().json.contact_id, $('Build Targets').first().json.conversation_id ] }}"
         }
+      },
+      "id": "mark-enrich-error",
+      "name": "Mark Enrich Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1216,
+        1056
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "OlL4VlfoQCVs4XZa",
+          "name": "supabase"
+        }
       }
     }
   ],
+  "pinData": {},
   "connections": {
     "On Enrich Call": {
       "main": [
@@ -1023,6 +1038,7 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -1031,5 +1047,13 @@
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true,
     "saveExecutionProgress": true
-  }
+  },
+  "versionId": "b3995521-6e0e-4dd0-bbd5-13f69cd9f88c",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "966dd47fae8b7273fe05ecc914d1f9cc7b4d730edea1c15f5c34444fb46bec82"
+  },
+  "id": "SACdvgzHgmRx8bAD",
+  "tags": []
 }

@@ -1,7 +1,5 @@
 {
-  "id": "vue9B9uKlP4pmFvO",
   "name": "03_MARIANA_Tool_Chatwoot_Sync",
-  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -38,35 +36,28 @@
       "typeVersion": 1.1,
       "position": [
         -1568,
-        32
+        -128
       ]
     },
     {
+      "parameters": {
+        "jsCode": "const t = $('On Tool Call').first().json;\nconst conversation_id = String(t.conversation_id == null ? '' : t.conversation_id).trim();\nconst labels_add = Array.isArray(t.labels_add) ? t.labels_add : (t.labels_add ? [t.labels_add] : []);\nconst labels_remove = Array.isArray(t.labels_remove) ? t.labels_remove : (t.labels_remove ? [t.labels_remove] : []);\nconst private_note = String(t.private_note == null ? '' : t.private_note).trim();\nconst team_id = Number(t.team_id) || 0;\nlet assignee_id = Number(t.assignee_user_id) || 0;\nif (assignee_id <= 0) { assignee_id = (team_id === 6 ? 4 : 2); } // fallback team->assignee: 4=Mariana(bot), 2=Marco\nconst error = conversation_id ? null : 'missing_conversation_id';\nreturn [{ json: { conversation_id, labels_add, labels_remove, private_note, team_id, assignee_id, valid: error === null, error } }];"
+      },
       "id": "validate-input-sync",
       "name": "Validate Input",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1398,
-        32
-      ],
-      "parameters": {
-        "jsCode": "const t = $('On Tool Call').first().json;\nconst conversation_id = String(t.conversation_id == null ? '' : t.conversation_id).trim();\nconst labels_add = Array.isArray(t.labels_add) ? t.labels_add : (t.labels_add ? [t.labels_add] : []);\nconst labels_remove = Array.isArray(t.labels_remove) ? t.labels_remove : (t.labels_remove ? [t.labels_remove] : []);\nconst private_note = String(t.private_note == null ? '' : t.private_note).trim();\nconst team_id = Number(t.team_id) || 0;\nlet assignee_id = Number(t.assignee_user_id) || 0;\nif (assignee_id <= 0) { assignee_id = (team_id === 6 ? 4 : 2); } // fallback team->assignee: 4=Mariana(bot), 2=Marco\nconst error = conversation_id ? null : 'missing_conversation_id';\nreturn [{ json: { conversation_id, labels_add, labels_remove, private_note, team_id, assignee_id, valid: error === null, error } }];"
-      }
+        -1344,
+        -128
+      ]
     },
     {
-      "id": "input-valid-sync",
-      "name": "Input Valid?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.3,
-      "position": [
-        -1228,
-        32
-      ],
       "parameters": {
         "conditions": {
           "options": {
             "caseSensitive": true,
+            "leftValue": "",
             "typeValidation": "loose",
             "version": 2
           },
@@ -84,7 +75,15 @@
           "combinator": "and"
         },
         "options": {}
-      }
+      },
+      "id": "input-valid-sync",
+      "name": "Input Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1120,
+        -128
+      ]
     },
     {
       "parameters": {
@@ -95,8 +94,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1344,
-        32
+        -672,
+        -48
       ]
     },
     {
@@ -117,8 +116,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        -1120,
-        32
+        -448,
+        -48
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -136,8 +135,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -896,
-        32
+        -224,
+        -48
       ]
     },
     {
@@ -162,8 +161,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        -672,
-        32
+        0,
+        -48
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -197,8 +196,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        672,
-        32
+        1648,
+        176
       ]
     },
     {
@@ -207,6 +206,7 @@
           "combinator": "and",
           "options": {
             "caseSensitive": true,
+            "leftValue": "",
             "typeValidation": "loose",
             "version": 2
           },
@@ -229,8 +229,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        -448,
-        32
+        224,
+        -48
       ]
     },
     {
@@ -253,8 +253,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        -192,
-        -128
+        592,
+        -48
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -292,8 +292,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        224,
-        48
+        1120,
+        272
       ]
     },
     {
@@ -318,8 +318,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        448,
-        -48
+        1360,
+        -288
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -350,8 +350,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        64,
-        -128
+        864,
+        -32
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -361,14 +361,6 @@
       }
     },
     {
-      "id": "7cf88341-44e9-4e27-a22d-dec3693e6c96",
-      "name": "Resolve Chatwoot Id",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
-      "position": [
-        160,
-        300
-      ],
       "parameters": {
         "operation": "executeQuery",
         "query": "SELECT CASE WHEN $1 ~ '^[0-9a-fA-F-]{36}$' THEN (SELECT chatwoot_conversation_id FROM public.conversations WHERE id = $1::uuid LIMIT 1) ELSE $1 END AS chatwoot_conversation_id;",
@@ -376,6 +368,14 @@
           "queryReplacement": "={{ [ $('Validate Input').first().json.conversation_id ] }}"
         }
       },
+      "id": "7cf88341-44e9-4e27-a22d-dec3693e6c96",
+      "name": "Resolve Chatwoot Id",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -896,
+        -48
+      ],
       "credentials": {
         "postgres": {
           "id": "OlL4VlfoQCVs4XZa",
@@ -384,6 +384,7 @@
       }
     }
   ],
+  "pinData": {},
   "connections": {
     "Build Context": {
       "main": [
@@ -550,6 +551,7 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -557,5 +559,13 @@
     "errorWorkflow": "Kmdx9C76KtORuOFh",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true
-  }
+  },
+  "versionId": "e54fe763-f2c1-4c20-bb8e-41c850728ea8",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "966dd47fae8b7273fe05ecc914d1f9cc7b4d730edea1c15f5c34444fb46bec82"
+  },
+  "id": "vue9B9uKlP4pmFvO",
+  "tags": []
 }

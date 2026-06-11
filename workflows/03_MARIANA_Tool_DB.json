@@ -1,7 +1,5 @@
 {
-  "id": "i3taPBbO9FXre3NB",
   "name": "03_MARIANA_Tool_DB",
-  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -23,17 +21,17 @@
       ]
     },
     {
+      "parameters": {
+        "jsCode": "const t = $('On DB Tool Call').first().json;\nconst contact_id = String(t.contact_id == null ? '' : t.contact_id).trim();\nconst error = contact_id ? null : 'missing_contact_id';\nreturn [{ json: { contact_id, valid: error === null, error } }];"
+      },
       "id": "validate-input-tooldb",
       "name": "Validate Input",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        112,
+        224,
         0
-      ],
-      "parameters": {
-        "jsCode": "const t = $('On DB Tool Call').first().json;\nconst contact_id = String(t.contact_id == null ? '' : t.contact_id).trim();\nconst error = contact_id ? null : 'missing_contact_id';\nreturn [{ json: { contact_id, valid: error === null, error } }];"
-      }
+      ]
     },
     {
       "parameters": {
@@ -48,7 +46,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        224,
+        448,
         0
       ],
       "credentials": {
@@ -95,11 +93,12 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        448,
+        672,
         0
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "On DB Tool Call": {
       "main": [
@@ -135,6 +134,7 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -142,5 +142,11 @@
     "errorWorkflow": "Kmdx9C76KtORuOFh",
     "callerPolicy": "workflowsFromSameOwner",
     "availableInMCP": true
-  }
+  },
+  "versionId": "7f7729e3-3f4e-4c6b-af05-eaab56c2786b",
+  "meta": {
+    "instanceId": "966dd47fae8b7273fe05ecc914d1f9cc7b4d730edea1c15f5c34444fb46bec82"
+  },
+  "id": "i3taPBbO9FXre3NB",
+  "tags": []
 }

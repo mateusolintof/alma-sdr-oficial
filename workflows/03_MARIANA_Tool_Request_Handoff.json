@@ -1,7 +1,5 @@
 {
-  "id": "fm9yChgcrPXd95e9",
   "name": "03_MARIANA_Tool_Request_Handoff",
-  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -222,6 +220,7 @@
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "On Handoff Call": {
       "main": [
@@ -279,10 +278,19 @@
       ]
     }
   },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
+    "binaryMode": "separate",
     "availableInMCP": true,
-    "errorWorkflow": "Kmdx9C76KtORuOFh",
-    "binaryMode": "separate"
-  }
+    "errorWorkflow": "Kmdx9C76KtORuOFh"
+  },
+  "versionId": "fc0dae2c-ef7b-4eb9-b910-665c80a78fdb",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "966dd47fae8b7273fe05ecc914d1f9cc7b4d730edea1c15f5c34444fb46bec82"
+  },
+  "id": "fm9yChgcrPXd95e9",
+  "tags": []
 }
